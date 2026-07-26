@@ -1,0 +1,2611 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#19211e" />
+  <title>Project Pilot · 项目驾驶舱</title>
+  <style>
+    :root {
+      --ink: #18201d;
+      --ink-2: #34403b;
+      --muted: #73807a;
+      --line: #dde2dc;
+      --canvas: #f2f4f0;
+      --paper: #ffffff;
+      --paper-2: #f8faf7;
+      --violet: #7658d7;
+      --violet-soft: #eee9ff;
+      --mint: #c9f05e;
+      --mint-dark: #426215;
+      --coral: #f06d5e;
+      --amber: #e8a027;
+      --shadow: 0 18px 50px rgba(28, 37, 33, 0.08);
+      --radius: 20px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI",
+        "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea, select { font: inherit; }
+    button { color: inherit; }
+
+    :focus-visible {
+      outline: 3px solid rgba(118, 88, 215, 0.35);
+      outline-offset: 2px;
+    }
+
+    .app-shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 236px minmax(520px, 1fr) 360px;
+    }
+
+    .sidebar {
+      position: relative;
+      z-index: 4;
+      height: 100vh;
+      padding: 28px 18px 20px;
+      color: #f6faf7;
+      background:
+        radial-gradient(circle at 22% 7%, rgba(201, 240, 94, 0.12), transparent 22%),
+        linear-gradient(165deg, #1c2722 0%, #121916 100%);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 0 8px 28px;
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 13px;
+      background: var(--mint);
+      color: #15200c;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      letter-spacing: -0.05em;
+      box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.08);
+    }
+
+    .brand strong { display: block; font-size: 15px; }
+    .brand small { color: #94a29b; font-size: 11px; }
+
+    .nav-label {
+      margin: 6px 10px 10px;
+      color: #77857e;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    .nav-list { display: grid; gap: 5px; }
+
+    .nav-button {
+      width: 100%;
+      border: 0;
+      border-radius: 12px;
+      padding: 11px 12px;
+      color: #aeb9b3;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      cursor: pointer;
+      text-align: left;
+      transition: 160ms ease;
+    }
+
+    .nav-button:hover { color: #fff; background: rgba(255, 255, 255, 0.055); }
+    .nav-button.active { color: #fff; background: rgba(255, 255, 255, 0.1); }
+
+    .nav-icon {
+      width: 23px;
+      height: 23px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      background: rgba(255, 255, 255, 0.07);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .nav-button.active .nav-icon {
+      color: #26320d;
+      background: var(--mint);
+    }
+
+    .nav-count {
+      min-width: 22px;
+      margin-left: auto;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #aeb9b3;
+      font-size: 10px;
+      text-align: center;
+    }
+
+    .sidebar-projects {
+      min-height: 0;
+      margin-top: 22px;
+      overflow: auto;
+    }
+
+    .mini-project {
+      width: 100%;
+      padding: 9px 10px;
+      border: 0;
+      border-radius: 10px;
+      color: #aeb9b3;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .mini-project:hover { background: rgba(255, 255, 255, 0.055); color: white; }
+    .project-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 99px; }
+    .mini-project-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding: 16px 8px 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .storage-note {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #7f8c86;
+      font-size: 11px;
+      line-height: 1.35;
+    }
+
+    .storage-dot {
+      width: 7px;
+      height: 7px;
+      flex: 0 0 7px;
+      border-radius: 99px;
+      background: var(--mint);
+      box-shadow: 0 0 0 4px rgba(201, 240, 94, 0.08);
+    }
+
+    .main {
+      min-width: 0;
+      height: 100vh;
+      overflow: auto;
+    }
+
+    .main-inner {
+      width: min(1080px, 100%);
+      margin: 0 auto;
+      padding: 28px 34px 72px;
+    }
+
+    .topbar {
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 28px;
+    }
+
+    .eyebrow {
+      margin: 0 0 5px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+    }
+
+    .date-line { margin: 0; color: var(--muted); font-size: 13px; }
+
+    .top-actions { display: flex; gap: 9px; }
+
+    .button {
+      min-height: 40px;
+      padding: 9px 14px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--paper);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-weight: 750;
+      font-size: 13px;
+      cursor: pointer;
+      box-shadow: 0 3px 9px rgba(23, 31, 27, 0.03);
+      transition: 150ms ease;
+    }
+
+    .button:hover { transform: translateY(-1px); box-shadow: 0 7px 18px rgba(23, 31, 27, 0.07); }
+    .button.primary { border-color: var(--ink); background: var(--ink); color: white; }
+    .button.primary .button-plus {
+      width: 20px; height: 20px; border-radius: 7px; display: grid; place-items: center;
+      background: var(--mint); color: #17200f; font-size: 17px; line-height: 1;
+    }
+    .button.ghost { background: transparent; box-shadow: none; }
+    .button.small { min-height: 32px; padding: 6px 10px; border-radius: 9px; font-size: 11px; }
+    .button.danger { color: #a6362b; border-color: #f1c8c3; background: #fff8f7; }
+
+    .assistant-toggle { display: none; }
+
+    .hero {
+      position: relative;
+      min-height: 216px;
+      margin-bottom: 20px;
+      padding: 34px 34px 30px;
+      border-radius: 26px;
+      overflow: hidden;
+      color: white;
+      background:
+        radial-gradient(circle at 86% 25%, rgba(201, 240, 94, 0.29), transparent 23%),
+        radial-gradient(circle at 72% 100%, rgba(118, 88, 215, 0.45), transparent 37%),
+        #1b2420;
+      box-shadow: var(--shadow);
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      top: 28px;
+      right: 34px;
+      width: 96px;
+      height: 96px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 28px;
+      transform: rotate(13deg);
+      box-shadow:
+        22px 18px 0 -1px rgba(201, 240, 94, 0.13),
+        -18px 32px 0 -1px rgba(118, 88, 215, 0.18);
+    }
+
+    .hero-kicker {
+      position: relative;
+      z-index: 1;
+      margin: 0 0 12px;
+      color: var(--mint);
+      font-size: 11px;
+      font-weight: 850;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+    }
+
+    .hero h1 {
+      position: relative;
+      z-index: 1;
+      max-width: 620px;
+      margin: 0;
+      font-size: clamp(29px, 4vw, 45px);
+      line-height: 1.09;
+      letter-spacing: -0.045em;
+    }
+
+    .hero p {
+      position: relative;
+      z-index: 1;
+      max-width: 590px;
+      margin: 15px 0 0;
+      color: #b8c3bd;
+      font-size: 14px;
+      line-height: 1.65;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .stat-card {
+      padding: 17px 18px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.74);
+    }
+
+    .stat-top { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+    .stat-label { color: var(--muted); font-size: 11px; font-weight: 750; }
+    .stat-ping { width: 8px; height: 8px; border-radius: 99px; background: var(--violet); }
+    .stat-value { margin: 8px 0 2px; font-size: 26px; font-weight: 850; letter-spacing: -0.04em; }
+    .stat-caption { color: #98a29d; font-size: 10px; }
+
+    .section { margin-top: 30px; }
+    .section-head {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .section-head h2 { margin: 0; font-size: 18px; letter-spacing: -0.02em; }
+    .section-head p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+    .text-button {
+      border: 0; padding: 6px; color: var(--violet); background: none;
+      font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+
+    .focus-card {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--paper);
+      overflow: hidden;
+      box-shadow: 0 10px 28px rgba(24, 32, 29, 0.045);
+    }
+
+    .focus-row {
+      min-height: 74px;
+      padding: 13px 16px;
+      border-bottom: 1px solid #edf0ec;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .focus-row:last-child { border-bottom: 0; }
+    .task-check {
+      width: 23px;
+      height: 23px;
+      border: 1.5px solid #cbd2cd;
+      border-radius: 8px;
+      background: white;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: 130ms ease;
+    }
+    .task-check:hover { border-color: var(--violet); }
+    .task-check.done { border-color: var(--violet); background: var(--violet); color: white; }
+    .task-check.done::after { content: "✓"; font-size: 13px; font-weight: 900; }
+
+    .task-title { margin: 0 0 6px; font-size: 13px; font-weight: 780; }
+    .task-title.done { color: #9aa49e; text-decoration: line-through; }
+    .task-note {
+      max-width: 520px;
+      margin: 7px 0 0;
+      color: var(--muted);
+      font-size: 9px;
+      line-height: 1.5;
+    }
+    .task-meta { display: flex; flex-wrap: wrap; gap: 7px; color: var(--muted); font-size: 10px; }
+    .meta-project { display: inline-flex; align-items: center; gap: 5px; }
+
+    .due-pill {
+      padding: 5px 8px;
+      border-radius: 8px;
+      color: #68736e;
+      background: #f0f3ef;
+      font-size: 10px;
+      font-weight: 750;
+      white-space: nowrap;
+    }
+    .due-pill.soon { color: #805116; background: #fff1d8; }
+    .due-pill.overdue { color: #a3382e; background: #ffe5e1; }
+    .due-pill.today { color: #44328c; background: var(--violet-soft); }
+
+    .project-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .project-card {
+      position: relative;
+      min-height: 210px;
+      padding: 19px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--paper);
+      cursor: pointer;
+      overflow: hidden;
+      transition: 180ms ease;
+    }
+
+    .project-card:hover {
+      transform: translateY(-3px);
+      border-color: #cdd3cd;
+      box-shadow: 0 15px 34px rgba(24, 32, 29, 0.085);
+    }
+
+    .project-card::after {
+      content: "";
+      position: absolute;
+      width: 86px;
+      height: 86px;
+      top: -42px;
+      right: -34px;
+      border-radius: 999px;
+      background: var(--project-color, var(--violet));
+      opacity: 0.14;
+    }
+
+    .project-card-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .project-avatar {
+      width: 36px; height: 36px; border-radius: 12px;
+      display: grid; place-items: center;
+      color: #fff; font-weight: 850; font-size: 13px;
+      background: var(--project-color, var(--violet));
+    }
+
+    .status-chip {
+      padding: 5px 8px;
+      border-radius: 999px;
+      color: #47601f;
+      background: #effbd0;
+      font-size: 9px;
+      font-weight: 850;
+      letter-spacing: 0.04em;
+    }
+    .status-chip.paused { color: #7b581b; background: #fff0d2; }
+    .status-chip.completed { color: #52615a; background: #eef1ee; }
+
+    .project-card h3 { margin: 16px 0 6px; font-size: 16px; letter-spacing: -0.02em; }
+    .project-desc {
+      height: 35px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.55;
+      overflow: hidden;
+    }
+
+    .next-step {
+      margin: 16px 0 14px;
+      padding: 9px 10px;
+      border-radius: 10px;
+      background: var(--paper-2);
+      color: var(--ink-2);
+      font-size: 10px;
+      line-height: 1.4;
+    }
+    .next-step strong { margin-right: 5px; color: var(--violet); }
+
+    .progress-row { display: flex; align-items: center; gap: 9px; }
+    .progress-track { flex: 1; height: 6px; border-radius: 99px; background: #edf0ec; overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: inherit; background: var(--project-color, var(--violet)); }
+    .progress-value { color: var(--muted); font-size: 10px; font-weight: 800; }
+
+    .page-title-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 25px;
+    }
+    .page-title-row h1 { margin: 0; font-size: 31px; letter-spacing: -0.045em; }
+    .page-title-row p { max-width: 560px; margin: 9px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+
+    .filters { display: flex; gap: 7px; margin: 4px 0 18px; flex-wrap: wrap; }
+    .filter {
+      border: 1px solid var(--line); border-radius: 999px; padding: 7px 11px;
+      color: var(--muted); background: rgba(255, 255, 255, 0.65);
+      font-size: 10px; font-weight: 750; cursor: pointer;
+    }
+    .filter.active { color: white; background: var(--ink); border-color: var(--ink); }
+
+    .empty-state {
+      padding: 48px 24px;
+      border: 1px dashed #cdd4ce;
+      border-radius: var(--radius);
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.45);
+      text-align: center;
+    }
+    .empty-state strong { display: block; margin-bottom: 7px; color: var(--ink); }
+
+    .detail-head {
+      position: relative;
+      min-height: 230px;
+      padding: 28px;
+      border-radius: 25px;
+      overflow: hidden;
+      color: white;
+      background: #1c2521;
+      box-shadow: var(--shadow);
+    }
+    .detail-head::after {
+      content: "";
+      position: absolute;
+      width: 230px; height: 230px; right: -64px; bottom: -108px;
+      border-radius: 999px;
+      background: var(--project-color);
+      opacity: 0.27;
+      filter: blur(1px);
+    }
+    .back-button {
+      position: relative; z-index: 1; padding: 0; border: 0; color: #aeb9b3;
+      background: none; font-size: 11px; font-weight: 750; cursor: pointer;
+    }
+    .detail-title-row {
+      position: relative; z-index: 1; margin-top: 28px;
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 20px;
+    }
+    .detail-title-row h1 { margin: 0 0 8px; font-size: clamp(29px, 4vw, 44px); letter-spacing: -0.05em; }
+    .detail-title-row p { max-width: 590px; margin: 0; color: #b6c1bb; font-size: 13px; line-height: 1.6; }
+    .detail-deadline { min-width: 120px; padding: 12px; border: 1px solid rgba(255,255,255,.12); border-radius: 14px; background: rgba(255,255,255,.07); }
+    .detail-deadline small { color: #9eaaa4; font-size: 9px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+    .detail-deadline strong { display: block; margin-top: 6px; font-size: 13px; }
+    .detail-progress { position: relative; z-index: 1; margin-top: 27px; display: flex; align-items: center; gap: 12px; }
+    .detail-progress .progress-track { background: rgba(255,255,255,.12); }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(240px, .8fr);
+      gap: 15px;
+      margin-top: 16px;
+    }
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--paper);
+      overflow: hidden;
+    }
+    .panel-head {
+      min-height: 58px;
+      padding: 14px 17px;
+      border-bottom: 1px solid #edf0ec;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    }
+    .panel-head h2 { margin: 0; font-size: 14px; letter-spacing: -0.02em; }
+    .panel-hint { margin: 4px 0 0; color: var(--muted); font-size: 9px; }
+    .panel-body { padding: 15px 17px; }
+
+    .detail-task {
+      padding: 12px 0;
+      border-bottom: 1px solid #edf0ec;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 11px;
+    }
+    .detail-task:last-child { border-bottom: 0; }
+    .detail-task-actions { display: flex; align-items: center; gap: 5px; }
+    .icon-button {
+      width: 28px; height: 28px; border: 0; border-radius: 8px;
+      color: #89938e; background: transparent; cursor: pointer;
+    }
+    .icon-button:hover { color: var(--ink); background: #f0f3ef; }
+    .icon-button.next-active { color: #5e42c1; background: var(--violet-soft); }
+    .followup-button {
+      width: auto;
+      padding: 0 8px;
+      color: #4f3c9d;
+      background: var(--violet-soft);
+      font-size: 9px;
+      font-weight: 850;
+    }
+    .task-comment {
+      max-width: 520px;
+      margin: 7px 0 0;
+      padding: 7px 9px;
+      border-left: 2px solid #cfc2f7;
+      border-radius: 0 7px 7px 0;
+      color: #645f72;
+      background: #faf8ff;
+      font-size: 9px;
+      line-height: 1.5;
+    }
+
+    .next-panel {
+      padding: 17px;
+      border-radius: var(--radius);
+      color: white;
+      background: linear-gradient(145deg, #6e50ce, #8065dc);
+      box-shadow: 0 12px 28px rgba(118, 88, 215, 0.18);
+    }
+    .next-panel small { color: #d8cff8; font-size: 9px; font-weight: 850; letter-spacing: .13em; text-transform: uppercase; }
+    .next-panel h3 { margin: 14px 0 16px; font-size: 17px; line-height: 1.45; letter-spacing: -.02em; }
+    .next-panel .button { width: 100%; border-color: rgba(255,255,255,.2); color: white; background: rgba(255,255,255,.1); box-shadow: none; }
+
+    .timeline { display: grid; gap: 0; }
+    .timeline-item { position: relative; padding: 0 0 18px 19px; }
+    .timeline-item::before {
+      content: ""; position: absolute; left: 3px; top: 6px; bottom: -5px;
+      width: 1px; background: #e3e7e3;
+    }
+    .timeline-item:last-child::before { display: none; }
+    .timeline-item::after {
+      content: ""; position: absolute; left: 0; top: 4px;
+      width: 7px; height: 7px; border-radius: 99px; background: var(--violet);
+      box-shadow: 0 0 0 4px var(--violet-soft);
+    }
+    .timeline-item p { margin: 0 0 5px; color: var(--ink-2); font-size: 11px; line-height: 1.5; white-space: pre-wrap; }
+    .timeline-item time { color: #98a29d; font-size: 9px; }
+
+    .inbox-item {
+      padding: 15px 16px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--paper);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 15px;
+      align-items: center;
+      margin-bottom: 9px;
+    }
+    .inbox-item p { margin: 0 0 5px; font-size: 12px; line-height: 1.55; }
+    .inbox-item time { color: var(--muted); font-size: 9px; }
+
+    .assistant-panel {
+      position: relative;
+      z-index: 5;
+      height: 100vh;
+      border-left: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.86);
+      backdrop-filter: blur(18px);
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+    }
+
+    .assistant-head {
+      min-height: 80px;
+      padding: 19px 19px 15px;
+      border-bottom: 1px solid #e9ede9;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .assistant-identity { display: flex; align-items: center; gap: 11px; }
+    .assistant-avatar {
+      position: relative;
+      width: 38px; height: 38px; border-radius: 13px;
+      display: grid; place-items: center;
+      color: white; background: var(--violet);
+      font-weight: 900; font-size: 13px;
+      box-shadow: 0 8px 18px rgba(118, 88, 215, 0.22);
+    }
+    .assistant-avatar::after {
+      content: ""; position: absolute; right: -2px; bottom: -2px;
+      width: 9px; height: 9px; border: 2px solid white; border-radius: 99px;
+      background: var(--mint);
+    }
+    .assistant-identity strong { display: block; font-size: 13px; }
+    .assistant-identity small { color: var(--muted); font-size: 10px; }
+    .close-assistant { display: none; }
+
+    .messages {
+      min-height: 0;
+      overflow: auto;
+      padding: 18px;
+      scroll-behavior: smooth;
+    }
+
+    .message { max-width: 92%; margin-bottom: 13px; }
+    .message.assistant { margin-right: auto; }
+    .message.user { margin-left: auto; }
+    .message-bubble {
+      padding: 11px 12px;
+      border-radius: 14px;
+      font-size: 11px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+    }
+    .message.assistant .message-bubble {
+      border: 1px solid #e6eae6;
+      border-bottom-left-radius: 4px;
+      background: white;
+      color: var(--ink-2);
+    }
+    .message.user .message-bubble {
+      border-bottom-right-radius: 4px;
+      color: white;
+      background: var(--ink);
+    }
+    .message-time { margin-top: 4px; color: #9da6a1; font-size: 8px; }
+    .message.user .message-time { text-align: right; }
+
+    .quick-prompts {
+      padding: 0 18px 8px;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+    }
+    .quick-prompt {
+      flex: 0 0 auto;
+      padding: 6px 9px;
+      border: 1px solid #dfe4df;
+      border-radius: 999px;
+      color: #6f7974;
+      background: white;
+      font-size: 9px;
+      cursor: pointer;
+    }
+    .quick-prompt:hover { color: var(--violet); border-color: #cfc3f7; }
+
+    .composer-wrap {
+      padding: 10px 15px 16px;
+      border-top: 1px solid #e9ede9;
+      background: rgba(255,255,255,.78);
+    }
+    .composer {
+      padding: 10px 10px 9px 12px;
+      border: 1px solid #dfe4df;
+      border-radius: 15px;
+      background: white;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      gap: 8px;
+      box-shadow: 0 7px 20px rgba(24, 32, 29, 0.055);
+    }
+    .composer textarea {
+      width: 100%;
+      min-height: 38px;
+      max-height: 110px;
+      padding: 8px 0 0;
+      border: 0;
+      outline: 0;
+      resize: none;
+      color: var(--ink);
+      background: transparent;
+      font-size: 11px;
+      line-height: 1.45;
+    }
+    .send-button {
+      width: 36px; height: 36px; border: 0; border-radius: 11px;
+      color: #14200c; background: var(--mint);
+      display: grid; place-items: center; cursor: pointer; font-size: 17px; font-weight: 900;
+    }
+    .composer-hint { margin: 7px 3px 0; color: #9ba49f; font-size: 8px; text-align: center; }
+
+    .modal-backdrop {
+      position: fixed;
+      z-index: 20;
+      inset: 0;
+      padding: 24px;
+      background: rgba(10, 15, 12, 0.48);
+      backdrop-filter: blur(5px);
+      display: none;
+      place-items: center;
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal {
+      width: min(520px, 100%);
+      max-height: calc(100vh - 48px);
+      overflow: auto;
+      padding: 24px;
+      border-radius: 23px;
+      background: white;
+      box-shadow: 0 30px 80px rgba(0,0,0,.23);
+    }
+    .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 21px; }
+    .modal h2 { margin: 0 0 5px; font-size: 21px; letter-spacing: -.035em; }
+    .modal-head p { margin: 0; color: var(--muted); font-size: 11px; }
+    .modal-close {
+      width: 31px; height: 31px; border: 0; border-radius: 9px;
+      color: var(--muted); background: #f0f3ef; cursor: pointer;
+    }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+    .field { display: grid; gap: 6px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { color: var(--ink-2); font-size: 10px; font-weight: 800; }
+    .field input, .field textarea, .field select {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid #dfe4df;
+      border-radius: 11px;
+      outline: 0;
+      color: var(--ink);
+      background: #fbfcfa;
+      font-size: 12px;
+    }
+    .field textarea { min-height: 82px; resize: vertical; line-height: 1.5; }
+    .field input:focus, .field textarea:focus, .field select:focus { border-color: var(--violet); box-shadow: 0 0 0 3px rgba(118,88,215,.1); }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
+
+    .toast-stack { position: fixed; z-index: 30; right: 20px; bottom: 20px; display: grid; gap: 8px; pointer-events: none; }
+    .toast {
+      min-width: 230px;
+      padding: 11px 13px;
+      border-radius: 12px;
+      color: white;
+      background: #1d2722;
+      box-shadow: 0 15px 34px rgba(0,0,0,.18);
+      font-size: 11px;
+      animation: toast-in .22s ease;
+    }
+    @keyframes toast-in { from { transform: translateY(7px); opacity: 0; } }
+
+    @media (max-width: 1180px) {
+      .app-shell { grid-template-columns: 210px minmax(480px, 1fr) 330px; }
+      .main-inner { padding-left: 25px; padding-right: 25px; }
+    }
+
+    @media (max-width: 960px) {
+      .app-shell { grid-template-columns: 78px minmax(0, 1fr); }
+      .sidebar { padding-left: 12px; padding-right: 12px; }
+      .brand { justify-content: center; padding-left: 0; padding-right: 0; }
+      .brand-copy, .nav-label, .nav-text, .nav-count, .sidebar-projects, .storage-note span:last-child { display: none; }
+      .nav-button { justify-content: center; padding: 10px; }
+      .nav-icon { width: 32px; height: 32px; }
+      .storage-note { justify-content: center; }
+      .assistant-toggle { display: inline-flex; }
+      .assistant-panel {
+        position: fixed;
+        top: 0;
+        right: 0;
+        width: min(390px, calc(100vw - 50px));
+        transform: translateX(102%);
+        transition: transform 210ms ease;
+        box-shadow: -20px 0 60px rgba(15,22,18,.18);
+      }
+      .assistant-panel.open { transform: translateX(0); }
+      .close-assistant { display: grid; }
+    }
+
+    @media (max-width: 720px) {
+      .main-inner { padding: 22px 17px 65px; }
+      .topbar { margin-bottom: 20px; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .project-grid { grid-template-columns: 1fr; }
+      .hero { min-height: 235px; padding: 29px 23px; }
+      .hero::after { opacity: .6; right: 2px; }
+      .detail-grid { grid-template-columns: 1fr; }
+      .detail-title-row { display: block; }
+      .detail-deadline { width: fit-content; margin-top: 18px; }
+    }
+
+    @media (max-width: 540px) {
+      .app-shell { display: block; }
+      .sidebar {
+        position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; top: auto;
+        width: 100%; height: 67px; padding: 8px 12px;
+        border-top: 1px solid rgba(255,255,255,.08);
+      }
+      .brand, .nav-label, .sidebar-projects, .sidebar-footer { display: none; }
+      .nav-list { height: 100%; grid-template-columns: repeat(3, 1fr); }
+      .nav-button { gap: 3px; padding: 5px; flex-direction: column; justify-content: center; }
+      .nav-icon { width: 27px; height: 27px; font-size: 10px; }
+      .nav-text { display: block; font-size: 8px; }
+      .main { height: calc(100vh - 67px); }
+      .main-inner { padding-bottom: 45px; }
+      .top-actions .button:not(.assistant-toggle) .button-label { display: none; }
+      .top-actions .button.primary { width: 41px; padding: 8px; }
+      .top-actions .button.primary .button-plus { margin: 0; }
+      .stats-grid { gap: 8px; }
+      .stat-card { padding: 14px; }
+      .focus-row { gap: 9px; padding-left: 12px; padding-right: 12px; }
+      .page-title-row { display: block; }
+      .page-title-row .button { margin-top: 14px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .field.full { grid-column: auto; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="主导航">
+      <div class="brand">
+        <div class="brand-mark">P</div>
+        <div class="brand-copy">
+          <strong>Project Pilot</strong>
+          <small>你的项目驾驶舱</small>
+        </div>
+      </div>
+
+      <div class="nav-label">Workspace</div>
+      <nav class="nav-list">
+        <button class="nav-button active" data-view="today">
+          <span class="nav-icon">今</span>
+          <span class="nav-text">今日</span>
+          <span class="nav-count" id="todayCount">0</span>
+        </button>
+        <button class="nav-button" data-view="projects">
+          <span class="nav-icon">项</span>
+          <span class="nav-text">所有项目</span>
+          <span class="nav-count" id="projectCount">0</span>
+        </button>
+        <button class="nav-button" data-view="inbox">
+          <span class="nav-icon">收</span>
+          <span class="nav-text">收集箱</span>
+          <span class="nav-count" id="inboxCount">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-projects">
+        <div class="nav-label">Active projects</div>
+        <div id="miniProjects"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="mini-project" id="dataButton" style="margin-bottom:9px">
+          <span class="nav-icon" style="width:25px;height:25px">存</span>
+          <span class="mini-project-name">备份与恢复</span>
+        </button>
+        <div class="storage-note">
+          <span class="storage-dot"></span>
+          <span>自动保存在此浏览器</span>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main" id="main">
+      <div class="main-inner">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow" id="viewEyebrow">Daily command center</p>
+            <p class="date-line" id="dateLine"></p>
+          </div>
+          <div class="top-actions">
+            <button class="button assistant-toggle" id="assistantToggle" aria-label="打开项目助手">对话</button>
+            <button class="button primary" id="newProjectButton">
+              <span class="button-plus">+</span>
+              <span class="button-label">新建项目</span>
+            </button>
+          </div>
+        </header>
+        <div id="mainContent"></div>
+      </div>
+    </main>
+
+    <aside class="assistant-panel" id="assistantPanel" aria-label="Project Copilot">
+      <header class="assistant-head">
+        <div class="assistant-identity">
+          <div class="assistant-avatar">AI</div>
+          <div>
+            <strong>Project Copilot</strong>
+            <small id="aiStatus" title="对话时，当前项目摘要会发送给 Google Cloud Vertex AI">检查 Google Cloud 连接…</small>
+          </div>
+        </div>
+        <button class="icon-button close-assistant" id="closeAssistant" aria-label="关闭项目助手">×</button>
+      </header>
+      <div class="messages" id="messages" aria-live="polite"></div>
+      <div>
+        <div class="quick-prompts" id="quickPrompts">
+          <button class="quick-prompt">今天做什么？</button>
+          <button class="quick-prompt">列出逾期任务</button>
+          <button class="quick-prompt">新增项目</button>
+        </div>
+        <div class="composer-wrap">
+          <div class="composer">
+            <textarea id="assistantInput" rows="1" aria-label="告诉助手项目进展" placeholder="例如：AI information paradox 已收到反馈，下一步修改模型，周五前完成"></textarea>
+            <button class="send-button" id="sendButton" aria-label="发送">↑</button>
+          </div>
+          <div class="composer-hint">Gemini on Google Cloud · 不在浏览器保存 API key</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="modal-backdrop" id="modalBackdrop" role="presentation">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="modalTitle">新建项目</h2>
+          <p id="modalSubtitle">定义目标、下一步与关键截止日期。</p>
+        </div>
+        <button class="modal-close" id="modalClose" aria-label="关闭">×</button>
+      </div>
+      <form id="modalForm"></form>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "project-pilot-research-v2";
+      const colors = ["#7658d7", "#e76f51", "#269a82", "#3976cf", "#b37825", "#a4519d"];
+      const statusLabels = { active: "进行中", paused: "暂停", completed: "已完成" };
+      const priorityWeights = { high: 3, medium: 2, low: 1 };
+
+      const qs = (selector, scope = document) => scope.querySelector(selector);
+      const qsa = (selector, scope = document) => [...scope.querySelectorAll(selector)];
+      const uid = (prefix) => prefix + Math.random().toString(36).slice(2, 9);
+      const isoDate = (date) => {
+        const d = new Date(date);
+        const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+        return local.toISOString().slice(0, 10);
+      };
+      const addDays = (date, count) => {
+        const next = new Date(date);
+        next.setDate(next.getDate() + count);
+        return next;
+      };
+      const startOfDay = (date = new Date()) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+      function demoState() {
+        return {
+          view: "today",
+          projectFilter: "active",
+          selectedProjectId: null,
+          projects: [
+            {
+              id: uid("p"),
+              name: "ICML diffusion sobolev regularization",
+              description: "研究方向：Generative Model",
+              goal: "完成论文正式版本的整理与提交。",
+              status: "active",
+              priority: "high",
+              deadline: "2026-05-28",
+              startDate: "2025-06-25",
+              area: "Generative Model",
+              progress: null,
+              color: "#7658d7",
+              nextStep: "upload the formal version",
+              lastUpdated: "2026-05-27T12:00:00",
+              tasks: [
+                {
+                  id: uid("t"),
+                  title: "upload the formal version",
+                  due: "2026-05-28",
+                  status: "todo",
+                  priority: "high",
+                  notes: ""
+                }
+              ],
+              updates: [
+                {
+                  id: uid("u"),
+                  text: "5/27 修改了我的部分（调整颜色，以及一些小地方和所有要填的地方。）等老师改 notation。",
+                  at: "2026-05-27T12:00:00"
+                }
+              ]
+            },
+            {
+              id: uid("p"),
+              name: "AI information paradox",
+              description: "研究方向：AI Impact & Finance",
+              goal: "",
+              status: "active",
+              priority: "high",
+              deadline: "2026-06-01",
+              startDate: "2026-01-28",
+              area: "AI Impact & Finance",
+              progress: null,
+              color: "#e76f51",
+              nextStep: "check what professor did",
+              lastUpdated: "2026-05-27T12:00:00",
+              tasks: [
+                {
+                  id: uid("t"),
+                  title: "check what professor did",
+                  due: "2026-06-01",
+                  status: "todo",
+                  priority: "high",
+                  notes: ""
+                }
+              ],
+              updates: [
+                {
+                  id: uid("u"),
+                  text: "Wait Professor to see what I wrote.",
+                  at: "2026-05-27T12:00:00"
+                }
+              ]
+            },
+            {
+              id: uid("p"),
+              name: "Diffusion model for combinarioal opt",
+              description: "研究方向：Generative Model",
+              goal: "",
+              status: "active",
+              priority: "high",
+              deadline: "2026-05-28",
+              startDate: "2026-04-10",
+              area: "Generative Model",
+              progress: null,
+              color: "#269a82",
+              nextStep: "send Tim another email",
+              lastUpdated: "2026-05-27T12:00:00",
+              tasks: [
+                {
+                  id: uid("t"),
+                  title: "send Tim another email",
+                  due: "2026-05-28",
+                  status: "todo",
+                  priority: "high",
+                  notes: ""
+                }
+              ],
+              updates: [
+                {
+                  id: uid("u"),
+                  text: "wait Tim to give me the link",
+                  at: "2026-05-27T12:00:00"
+                }
+              ]
+            },
+            {
+              id: uid("p"),
+              name: "Explicit Performative market making",
+              description: "研究方向：AI Impact & Finance",
+              goal: "",
+              status: "active",
+              priority: "high",
+              deadline: "2026-06-08",
+              startDate: "2026-05-15",
+              area: "AI Impact & Finance",
+              progress: null,
+              color: "#3976cf",
+              nextStep: "把 mean-field performative prediction 想成是 1 step 的 MFG，然后思考 numerically 这个问题是不是已经被解决",
+              lastUpdated: "2026-05-31T12:00:00",
+              tasks: [
+                {
+                  id: uid("t"),
+                  title: "把 mean-field performative prediction 想成是 1 step 的 MFG，然后思考 numerically 这个问题是不是已经被解决",
+                  due: "2026-06-08",
+                  status: "todo",
+                  priority: "high",
+                  notes: ""
+                },
+                {
+                  id: uid("t"),
+                  title: "Think the value of giving S_t a specific dynamics; check the performative multiplayer paper",
+                  due: "2026-05-31",
+                  status: "done",
+                  priority: "medium",
+                  notes: ""
+                },
+                {
+                  id: uid("t"),
+                  title: "read the exact computational method of several algorithms",
+                  due: "2026-05-31",
+                  status: "done",
+                  priority: "medium",
+                  notes: ""
+                },
+                {
+                  id: uid("t"),
+                  title: "read the paper sent by Renyuan",
+                  due: "2026-05-26",
+                  status: "done",
+                  priority: "medium",
+                  notes: "The paper's price is endogenously decided, while our paper has a pushback force. It also studies friction cost and holding cost."
+                }
+              ],
+              updates: [
+                {
+                  id: uid("u"),
+                  text: "Read the multiplayer paper and formed an idea: model the mean-field game as the limit and calculate the stable point.",
+                  at: "2026-05-31T12:00:00"
+                },
+                {
+                  id: uid("u"),
+                  text: "Read the paper sent by Renyuan. Its price is endogenously decided, while our paper has a pushback force; the resulting conclusions differ.",
+                  at: "2026-05-26T12:00:00"
+                }
+              ]
+            },
+            {
+              id: uid("p"),
+              name: "Equilibrium Simulation",
+              description: "研究方向：AI Impact & Finance",
+              goal: "",
+              status: "active",
+              priority: "medium",
+              deadline: "",
+              startDate: "2026-05-22",
+              area: "AI Impact & Finance",
+              progress: null,
+              color: "#b37825",
+              nextStep: "",
+              lastUpdated: "2026-06-09T12:00:00",
+              tasks: [
+                {
+                  id: uid("t"),
+                  title: "economy of mind",
+                  due: "2026-06-09",
+                  status: "done",
+                  priority: "medium",
+                  notes: "整体像遗传算法。关键问题是 attribution 在什么 setting 下非常重要。"
+                },
+                {
+                  id: uid("t"),
+                  title: "multi-agent reinforcement learning against simulated environments",
+                  due: "2026-06-08",
+                  status: "done",
+                  priority: "medium",
+                  notes: "现有 agent 似乎过于简单，不适合在 LLM era 直接复制。"
+                },
+                {
+                  id: uid("t"),
+                  title: "Exploration: read all things related to Dexter",
+                  due: "2026-05-29",
+                  status: "done",
+                  priority: "medium",
+                  notes: ""
+                }
+              ],
+              updates: [
+                {
+                  id: uid("u"),
+                  text: "这种 simulation 问题似乎很考验 prompt 的 variety。如何确保我们充分激发 LLM 的能力来研究它的 behavior？",
+                  at: "2026-05-28T12:00:00"
+                },
+                {
+                  id: uid("u"),
+                  text: "5/27：Dexter 是 financial Claude Code，但需要昂贵的金融数据 API。NVIDIA 偏向 alpha discovery，而 Dexter 更像 analyst。",
+                  at: "2026-05-27T12:00:00"
+                }
+              ]
+            }
+          ],
+          inbox: [],
+          messages: [
+            {
+              id: uid("m"),
+              role: "assistant",
+              text: "已从 Research Hub 导入 5 个研究项目、10 条 Next Step 和现有进展记录。\n\n目前有 4 条未完成任务已超过原 DDL；Equilibrium Simulation 还需要定义新的 Next Step。你可以直接告诉我最新进展，我会继续整理。",
+              at: new Date().toISOString()
+            }
+          ]
+        };
+      }
+
+      function loadState() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+          if (saved && Array.isArray(saved.projects)) {
+            saved.view ||= "today";
+            saved.projectFilter ||= "active";
+            saved.inbox ||= [];
+            saved.messages ||= [];
+            return saved;
+          }
+        } catch (error) {
+          console.warn("Unable to load saved state", error);
+        }
+        return demoState();
+      }
+
+      let state = loadState();
+
+      function saveState() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+
+      function allTasks(includeDone = true) {
+        return state.projects.flatMap(project =>
+          (project.tasks || [])
+            .filter(task => includeDone || task.status !== "done")
+            .map(task => ({ ...task, projectId: project.id, projectName: project.name, projectColor: project.color }))
+        );
+      }
+
+      function daysUntil(dateString) {
+        if (!dateString) return Infinity;
+        const target = new Date(dateString + "T00:00:00");
+        return Math.round((target - startOfDay()) / 86400000);
+      }
+
+      function formatDate(dateString, withYear = false) {
+        if (!dateString) return "未设置";
+        const date = new Date(dateString.length === 10 ? dateString + "T00:00:00" : dateString);
+        return new Intl.DateTimeFormat("zh-CN", {
+          month: "short",
+          day: "numeric",
+          ...(withYear ? { year: "numeric" } : {})
+        }).format(date);
+      }
+
+      function formatDateTime(dateString) {
+        const date = new Date(dateString);
+        const diff = Math.round((Date.now() - date.getTime()) / 60000);
+        if (diff < 1) return "刚刚";
+        if (diff < 60) return diff + " 分钟前";
+        if (diff < 1440) return Math.floor(diff / 60) + " 小时前";
+        if (diff < 10080) return Math.floor(diff / 1440) + " 天前";
+        return formatDate(dateString);
+      }
+
+      function dueInfo(dateString) {
+        if (!dateString) return { label: "无 DDL", className: "" };
+        const days = daysUntil(dateString);
+        if (days < 0) return { label: "逾期 " + Math.abs(days) + " 天", className: "overdue" };
+        if (days === 0) return { label: "今天", className: "today" };
+        if (days === 1) return { label: "明天", className: "soon" };
+        if (days <= 7) return { label: days + " 天后", className: "soon" };
+        return { label: formatDate(dateString), className: "" };
+      }
+
+      function escapeHtml(value = "") {
+        return String(value)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#039;");
+      }
+
+      function getProject(projectId) {
+        return state.projects.find(project => project.id === projectId);
+      }
+
+      function taskScore(task) {
+        const days = daysUntil(task.due);
+        const urgency = Number.isFinite(days) ? Math.max(0, 14 - days) : 0;
+        return (priorityWeights[task.priority] || 1) * 10 + urgency;
+      }
+
+      function focusTasks() {
+        return allTasks(false)
+          .sort((a, b) => taskScore(b) - taskScore(a))
+          .slice(0, 4);
+      }
+
+      function activeProjects() {
+        return state.projects.filter(project => project.status === "active");
+      }
+
+      function staleProjects() {
+        return activeProjects().filter(project => {
+          const days = Math.floor((Date.now() - new Date(project.lastUpdated).getTime()) / 86400000);
+          return days >= 7;
+        });
+      }
+
+      function renderSidebar() {
+        const urgent = allTasks(false).filter(task => daysUntil(task.due) <= 1).length;
+        qs("#todayCount").textContent = urgent;
+        qs("#projectCount").textContent = state.projects.length;
+        qs("#inboxCount").textContent = state.inbox.length;
+
+        qsa(".nav-button").forEach(button => {
+          button.classList.toggle("active", button.dataset.view === state.view && !state.selectedProjectId);
+        });
+
+        qs("#miniProjects").innerHTML = activeProjects().map(project => `
+          <button class="mini-project" data-project-id="${project.id}">
+            <span class="project-dot" style="background:${project.color}"></span>
+            <span class="mini-project-name">${escapeHtml(project.name)}</span>
+          </button>
+        `).join("");
+        qsa("[data-project-id]", qs("#miniProjects")).forEach(button => {
+          button.addEventListener("click", () => openProject(button.dataset.projectId));
+        });
+      }
+
+      function renderToday() {
+        const active = activeProjects();
+        const tasks = allTasks(false);
+        const overdue = tasks.filter(task => daysUntil(task.due) < 0);
+        const dueThisWeek = tasks.filter(task => {
+          const days = daysUntil(task.due);
+          return days >= 0 && days <= 7;
+        });
+        const stale = staleProjects();
+
+        return `
+          <section class="hero">
+            <p class="hero-kicker">Your focus, clearly</p>
+            <h1>今天，把最重要的<br>下一步做完。</h1>
+            <p>${overdue.length ? `你有 ${overdue.length} 项任务已逾期，建议先重新安排它们。` : "所有项目都在计划内。"} 当前最值得推进的是「${escapeHtml(focusTasks()[0]?.title || "定义一个明确的 Next Step")}」。</p>
+          </section>
+
+          <section class="stats-grid" aria-label="项目概览">
+            ${statCard("进行中的项目", active.length, "保持聚焦", "#7658d7")}
+            ${statCard("7 天内到期", dueThisWeek.length, "需要安排时间", "#e8a027")}
+            ${statCard("已逾期", overdue.length, overdue.length ? "建议立即处理" : "状态很好", "#f06d5e")}
+            ${statCard("需要复盘", stale.length, "长期未更新或缺少下一步", "#269a82")}
+          </section>
+
+          <section class="section">
+            <div class="section-head">
+              <div>
+                <h2>优先行动</h2>
+                <p>根据 DDL、优先级与项目状态自动排序</p>
+              </div>
+              <button class="text-button" data-view-link="projects">查看全部 →</button>
+            </div>
+            ${renderFocusList(focusTasks())}
+          </section>
+
+          <section class="section">
+            <div class="section-head">
+              <div>
+                <h2>项目脉搏</h2>
+                <p>每个项目始终保留一个明确的 Next Step</p>
+              </div>
+              <button class="text-button" id="inlineNewProject">＋ 新建</button>
+            </div>
+            <div class="project-grid">
+              ${active.slice(0, 6).map(projectCard).join("") || emptyState("还没有项目", "新建第一个项目，让我们从明确目标开始。")}
+            </div>
+          </section>
+        `;
+      }
+
+      function statCard(label, value, caption, color) {
+        return `
+          <article class="stat-card">
+            <div class="stat-top">
+              <span class="stat-label">${label}</span>
+              <span class="stat-ping" style="background:${color}"></span>
+            </div>
+            <div class="stat-value">${value}</div>
+            <div class="stat-caption">${caption}</div>
+          </article>
+        `;
+      }
+
+      function renderFocusList(tasks) {
+        if (!tasks.length) return emptyState("今天没有待办", "可以休息一下，或为某个项目定义新的 Next Step。");
+        return `
+          <div class="focus-card">
+            ${tasks.map(task => {
+              const due = dueInfo(task.due);
+              return `
+                <div class="focus-row">
+                  <button class="task-check ${task.status === "done" ? "done" : ""}" data-toggle-task="${task.projectId}:${task.id}" aria-label="完成 ${escapeHtml(task.title)}"></button>
+                  <div>
+                    <p class="task-title ${task.status === "done" ? "done" : ""}">${escapeHtml(task.title)}</p>
+                    <div class="task-meta">
+                      <span class="meta-project"><span class="project-dot" style="background:${task.projectColor}"></span>${escapeHtml(task.projectName)}</span>
+                      <span>${task.priority === "high" ? "高优先级" : task.priority === "medium" ? "中优先级" : "低优先级"}</span>
+                    </div>
+                  </div>
+                  <span class="due-pill ${due.className}">${due.label}</span>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+      }
+
+      function projectCard(project) {
+        const hasProgress = project.progress !== null && project.progress !== undefined && project.progress !== "";
+        const progress = hasProgress ? Number(project.progress) : 0;
+        return `
+          <article class="project-card" data-project-id="${project.id}" style="--project-color:${project.color}" tabindex="0">
+            <div class="project-card-top">
+              <div class="project-avatar">${escapeHtml(project.name.slice(0, 1).toUpperCase())}</div>
+              <span class="status-chip ${project.status}">${statusLabels[project.status]}</span>
+            </div>
+            <h3>${escapeHtml(project.name)}</h3>
+            <p class="project-desc">${escapeHtml(project.description || project.goal || "尚未填写项目说明")}</p>
+            <div class="next-step"><strong>Next</strong>${escapeHtml(project.nextStep || "需要定义下一步")}</div>
+            <div class="progress-row">
+              <div class="progress-track"><div class="progress-fill" style="width:${progress}%"></div></div>
+              <span class="progress-value">${hasProgress ? `${progress}%` : "未评估"}</span>
+            </div>
+          </article>
+        `;
+      }
+
+      function renderProjects() {
+        const filters = [
+          ["active", "进行中"],
+          ["all", "全部"],
+          ["paused", "暂停"],
+          ["completed", "已完成"]
+        ];
+        const projects = state.projectFilter === "all"
+          ? state.projects
+          : state.projects.filter(project => project.status === state.projectFilter);
+
+        return `
+          <div class="page-title-row">
+            <div>
+              <p class="eyebrow">Portfolio view</p>
+              <h1>所有项目</h1>
+              <p>快速判断每个项目的状态、最近进展、Next Step 与关键 DDL。</p>
+            </div>
+            <button class="button primary" id="pageNewProject"><span class="button-plus">+</span> 新建项目</button>
+          </div>
+          <div class="filters" role="tablist">
+            ${filters.map(([key, label]) => `<button class="filter ${state.projectFilter === key ? "active" : ""}" data-filter="${key}">${label}</button>`).join("")}
+          </div>
+          <div class="project-grid">
+            ${projects.map(projectCard).join("") || emptyState("这里还没有项目", "切换筛选条件，或新建一个项目。")}
+          </div>
+        `;
+      }
+
+      function renderInbox() {
+        return `
+          <div class="page-title-row">
+            <div>
+              <p class="eyebrow">Capture now, organize later</p>
+              <h1>收集箱</h1>
+              <p>助手暂时无法判断所属项目的内容会先放在这里，避免任何想法或进展丢失。</p>
+            </div>
+            <button class="button" id="captureButton">＋ 快速记录</button>
+          </div>
+          <div>
+            ${state.inbox.length ? state.inbox.map(item => `
+              <article class="inbox-item">
+                <div>
+                  <p>${escapeHtml(item.text)}</p>
+                  <time>${formatDateTime(item.at)}</time>
+                </div>
+                <button class="button small danger" data-delete-inbox="${item.id}">移除</button>
+              </article>
+            `).join("") : emptyState("收集箱是空的", "无法归类的快速记录会出现在这里。")}
+          </div>
+        `;
+      }
+
+      function emptyState(title, body) {
+        return `<div class="empty-state"><strong>${title}</strong><span>${body}</span></div>`;
+      }
+
+      function renderProjectDetail(project) {
+        const due = dueInfo(project.deadline);
+        const openTasks = (project.tasks || []).filter(task => task.status !== "done");
+        const hasProgress = project.progress !== null && project.progress !== undefined && project.progress !== "";
+        const progress = hasProgress ? Number(project.progress) : 0;
+        return `
+          <section class="detail-head" style="--project-color:${project.color}">
+            <button class="back-button" id="backToProjects">← 返回项目列表</button>
+            <div class="detail-title-row">
+              <div>
+                <h1>${escapeHtml(project.name)}</h1>
+                <p>${escapeHtml(project.goal || project.description || "尚未设置项目目标")}</p>
+              </div>
+              <div class="detail-deadline">
+                <small>Project DDL</small>
+                <strong>${formatDate(project.deadline, true)}</strong>
+                <span class="due-pill ${due.className}" style="display:inline-block;margin-top:8px">${due.label}</span>
+              </div>
+            </div>
+            <div class="detail-progress">
+              <div class="progress-track"><div class="progress-fill" style="width:${progress}%;background:${project.color}"></div></div>
+              <strong>${hasProgress ? `${progress}%` : "未评估"}</strong>
+              <button class="button small" id="editProgress">更新进度</button>
+            </div>
+          </section>
+
+          <div class="detail-grid">
+            <section class="panel">
+              <header class="panel-head">
+                <div>
+                  <h2>待办事项 · ${openTasks.length}</h2>
+                  <p class="panel-hint">勾选＝完成并复盘 · 跟进＝保留原任务并创建下一待办</p>
+                </div>
+                <button class="button small" id="addTaskButton">＋ 直接添加</button>
+              </header>
+              <div class="panel-body">
+                ${(project.tasks || []).length ? project.tasks.map(task => {
+                  const dueTask = dueInfo(task.due);
+                  return `
+                    <div class="detail-task">
+                      <button class="task-check ${task.status === "done" ? "done" : ""}" data-toggle-task="${project.id}:${task.id}" aria-label="${task.status === "done" ? "重新打开" : "完成"} ${escapeHtml(task.title)}"></button>
+                      <div>
+                        <p class="task-title ${task.status === "done" ? "done" : ""}">${escapeHtml(task.title)}</p>
+                        <span class="due-pill ${dueTask.className}">${dueTask.label}</span>
+                        ${task.notes ? `<p class="task-note">${escapeHtml(task.notes)}</p>` : ""}
+                        ${task.comments?.length ? `<p class="task-comment"><strong>Comment</strong> · ${escapeHtml(task.comments[0].text)}</p>` : ""}
+                      </div>
+                      <div class="detail-task-actions">
+                        ${task.status !== "done" ? `<button class="icon-button followup-button" data-followup-task="${task.id}" title="任务未完成，记录 Comment 并添加下一待办">↻ 跟进</button>` : ""}
+                        ${task.status !== "done" ? `<button class="icon-button ${project.nextStep === task.title ? "next-active" : ""}" data-set-next="${task.id}" title="设为 Next Step" aria-label="设为 Next Step">★</button>` : ""}
+                        <button class="icon-button" data-delete-task="${task.id}" title="删除任务" aria-label="删除任务">×</button>
+                      </div>
+                    </div>
+                  `;
+                }).join("") : emptyState("暂无待办", "添加一个明确、可执行的下一步。")}
+              </div>
+            </section>
+
+            <div>
+              <section class="next-panel">
+                <small>Current next step</small>
+                <h3>${escapeHtml(project.nextStep || "还没有设置 Next Step")}</h3>
+                <button class="button" id="completeNextStep">${project.nextStep ? "完成这一步" : "添加 Next Step"}</button>
+              </section>
+
+              <section class="panel" style="margin-top:15px">
+                <header class="panel-head">
+                  <h2>进展时间线</h2>
+                  <button class="text-button" id="addUpdateButton">＋ 记录</button>
+                </header>
+                <div class="panel-body timeline">
+                  ${(project.updates || []).length ? project.updates.map(update => `
+                    <div class="timeline-item">
+                      <p>${escapeHtml(update.text)}</p>
+                      <time>${formatDateTime(update.at)}</time>
+                    </div>
+                  `).join("") : `<p style="margin:0;color:var(--muted);font-size:11px">还没有进展记录。</p>`}
+                </div>
+              </section>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderMain() {
+        let content;
+        const selected = state.selectedProjectId && getProject(state.selectedProjectId);
+        if (selected) {
+          content = renderProjectDetail(selected);
+          qs("#viewEyebrow").textContent = "Project detail";
+        } else if (state.view === "projects") {
+          content = renderProjects();
+          qs("#viewEyebrow").textContent = "Project portfolio";
+        } else if (state.view === "inbox") {
+          content = renderInbox();
+          qs("#viewEyebrow").textContent = "Quick capture";
+        } else {
+          content = renderToday();
+          qs("#viewEyebrow").textContent = "Daily command center";
+        }
+        qs("#mainContent").innerHTML = content;
+        bindDynamicEvents();
+      }
+
+      function renderMessages() {
+        const container = qs("#messages");
+        container.innerHTML = (state.messages || []).map(message => `
+          <div class="message ${message.role}">
+            <div class="message-bubble">${escapeHtml(message.text)}</div>
+            <div class="message-time">${formatDateTime(message.at)}</div>
+          </div>
+        `).join("");
+        requestAnimationFrame(() => { container.scrollTop = container.scrollHeight; });
+      }
+
+      function renderAll() {
+        renderSidebar();
+        renderMain();
+        renderMessages();
+        saveState();
+      }
+
+      function bindDynamicEvents() {
+        qsa("[data-project-id]", qs("#mainContent")).forEach(element => {
+          const open = () => openProject(element.dataset.projectId);
+          element.addEventListener("click", open);
+          element.addEventListener("keydown", event => {
+            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); }
+          });
+        });
+
+        qsa("[data-toggle-task]").forEach(button => {
+          button.addEventListener("click", event => {
+            event.stopPropagation();
+            const [projectId, taskId] = button.dataset.toggleTask.split(":");
+            handleTaskToggle(projectId, taskId);
+          });
+        });
+
+        qsa("[data-view-link]").forEach(button => button.addEventListener("click", () => switchView(button.dataset.viewLink)));
+        qsa("[data-filter]").forEach(button => button.addEventListener("click", () => {
+          state.projectFilter = button.dataset.filter;
+          renderAll();
+        }));
+        qsa("[data-delete-inbox]").forEach(button => button.addEventListener("click", () => {
+          state.inbox = state.inbox.filter(item => item.id !== button.dataset.deleteInbox);
+          renderAll();
+          toast("已从收集箱移除");
+        }));
+
+        qs("#inlineNewProject")?.addEventListener("click", openProjectModal);
+        qs("#pageNewProject")?.addEventListener("click", openProjectModal);
+        qs("#captureButton")?.addEventListener("click", openCaptureModal);
+        qs("#backToProjects")?.addEventListener("click", () => {
+          state.selectedProjectId = null;
+          state.view = "projects";
+          renderAll();
+        });
+        qs("#addTaskButton")?.addEventListener("click", () => openTaskModal(state.selectedProjectId));
+        qs("#addUpdateButton")?.addEventListener("click", () => openUpdateModal(state.selectedProjectId));
+        qs("#editProgress")?.addEventListener("click", () => openProgressModal(state.selectedProjectId));
+        qs("#completeNextStep")?.addEventListener("click", () => completeNextStep(state.selectedProjectId));
+
+        qsa("[data-followup-task]").forEach(button => button.addEventListener("click", () => {
+          openFollowUpModal(state.selectedProjectId, button.dataset.followupTask);
+        }));
+        qsa("[data-set-next]").forEach(button => button.addEventListener("click", () => {
+          const project = getProject(state.selectedProjectId);
+          const task = project.tasks.find(item => item.id === button.dataset.setNext);
+          project.nextStep = task.title;
+          project.lastUpdated = new Date().toISOString();
+          renderAll();
+          toast("Next Step 已更新");
+        }));
+        qsa("[data-delete-task]").forEach(button => button.addEventListener("click", () => {
+          const project = getProject(state.selectedProjectId);
+          const task = project.tasks.find(item => item.id === button.dataset.deleteTask);
+          project.tasks = project.tasks.filter(item => item.id !== button.dataset.deleteTask);
+          if (project.nextStep === task?.title) {
+            project.nextStep = project.tasks.find(item => item.status !== "done")?.title || "";
+          }
+          renderAll();
+          toast("待办已删除");
+        }));
+      }
+
+      function switchView(view) {
+        state.view = view;
+        state.selectedProjectId = null;
+        renderAll();
+        qs("#main").scrollTop = 0;
+      }
+
+      function openProject(projectId) {
+        state.selectedProjectId = projectId;
+        renderAll();
+        qs("#main").scrollTop = 0;
+      }
+
+      function handleTaskToggle(projectId, taskId) {
+        const project = getProject(projectId);
+        const task = project?.tasks.find(item => item.id === taskId);
+        if (!task) return;
+        if (task.status !== "done") {
+          openCompletionModal(projectId, taskId);
+          return;
+        }
+        task.status = "todo";
+        project.lastUpdated = new Date().toISOString();
+        project.nextStep ||= task.title;
+        project.progress = Math.max(0, (project.progress || 0) - 5);
+        project.updates.unshift({
+          id: uid("u"),
+          text: `重新打开待办：${task.title}`,
+          at: new Date().toISOString()
+        });
+        renderAll();
+        toast("已恢复为待办");
+      }
+
+      function completeNextStep(projectId) {
+        const project = getProject(projectId);
+        if (!project?.nextStep) {
+          openTaskModal(projectId);
+          return;
+        }
+        let task = project.tasks.find(item => item.title === project.nextStep && item.status !== "done");
+        if (!task) {
+          task = {
+            id: uid("t"),
+            title: project.nextStep,
+            due: project.deadline || isoDate(addDays(new Date(), 1)),
+            status: "todo",
+            priority: project.priority || "medium",
+            comments: []
+          };
+          project.tasks.unshift(task);
+        }
+        openCompletionModal(projectId, task.id);
+      }
+
+      function openModal({ title, subtitle, fields, submitLabel = "保存", onSubmit }) {
+        qs("#modalTitle").textContent = title;
+        qs("#modalSubtitle").textContent = subtitle;
+        const form = qs("#modalForm");
+        form.innerHTML = `
+          <div class="form-grid">
+            ${fields.map(field => {
+              const common = `name="${field.name}" id="field-${field.name}" ${field.required ? "required" : ""}`;
+              const value = escapeHtml(field.value || "");
+              let control;
+              if (field.type === "textarea") {
+                control = `<textarea ${common} placeholder="${escapeHtml(field.placeholder || "")}">${value}</textarea>`;
+              } else if (field.type === "select") {
+                control = `<select ${common}>${field.options.map(([key, label]) => `<option value="${key}" ${field.value === key ? "selected" : ""}>${label}</option>`).join("")}</select>`;
+              } else {
+                control = `<input type="${field.type || "text"}" ${common} value="${value}" placeholder="${escapeHtml(field.placeholder || "")}" />`;
+              }
+              return `<div class="field ${field.full ? "full" : ""}"><label for="field-${field.name}">${field.label}</label>${control}</div>`;
+            }).join("")}
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="button ghost" data-cancel>取消</button>
+            <button type="submit" class="button primary">${submitLabel}</button>
+          </div>
+        `;
+        qs("#modalBackdrop").classList.add("open");
+        document.body.style.overflow = "hidden";
+        form.onsubmit = event => {
+          event.preventDefault();
+          const values = Object.fromEntries(new FormData(form).entries());
+          const result = onSubmit(values);
+          if (result !== false) closeModal();
+        };
+        qs("[data-cancel]", form).addEventListener("click", closeModal);
+        setTimeout(() => qs("input, textarea, select", form)?.focus(), 30);
+      }
+
+      function closeModal() {
+        qs("#modalBackdrop").classList.remove("open");
+        document.body.style.overflow = "";
+        qs("#modalForm").onsubmit = null;
+      }
+
+      function openProjectModal(prefill = {}) {
+        openModal({
+          title: "新建项目",
+          subtitle: "先定义目标与下一步；其余细节可以之后补充。",
+          fields: [
+            { name: "name", label: "项目名称", required: true, full: true, value: prefill.name, placeholder: "例如：Bubble Paper" },
+            { name: "goal", label: "项目目标", type: "textarea", full: true, value: prefill.goal, placeholder: "这个项目完成时，什么结果代表成功？" },
+            { name: "nextStep", label: "Next Step", required: true, full: true, value: prefill.nextStep, placeholder: "一个可以直接开始的动作" },
+            { name: "deadline", label: "项目 DDL", type: "date", value: prefill.deadline || isoDate(addDays(new Date(), 30)) },
+            { name: "priority", label: "优先级", type: "select", value: "medium", options: [["high", "高"], ["medium", "中"], ["low", "低"]] }
+          ],
+          submitLabel: "创建项目",
+          onSubmit: values => {
+            const project = {
+              id: uid("p"),
+              name: values.name.trim(),
+              description: values.goal.trim(),
+              goal: values.goal.trim(),
+              status: "active",
+              priority: values.priority,
+              deadline: values.deadline,
+              progress: 0,
+              color: colors[state.projects.length % colors.length],
+              nextStep: values.nextStep.trim(),
+              lastUpdated: new Date().toISOString(),
+              tasks: values.nextStep.trim() ? [{
+                id: uid("t"),
+                title: values.nextStep.trim(),
+                due: values.deadline,
+                status: "todo",
+                priority: values.priority
+              }] : [],
+              updates: [{ id: uid("u"), text: "项目已创建。", at: new Date().toISOString() }]
+            };
+            state.projects.unshift(project);
+            state.selectedProjectId = project.id;
+            state.view = "projects";
+            renderAll();
+            toast("项目已创建");
+          }
+        });
+      }
+
+      function openCompletionModal(projectId, taskId) {
+        const project = getProject(projectId);
+        const task = project?.tasks.find(item => item.id === taskId);
+        if (!project || !task || task.status === "done") return;
+        openModal({
+          title: "完成待办",
+          subtitle: `完成「${task.title}」。Comment 和下一条待办都可以留空。`,
+          fields: [
+            {
+              name: "comment",
+              label: "Comment（可选）",
+              type: "textarea",
+              full: true,
+              placeholder: "记录结果、结论、链接，或为什么现在算完成"
+            },
+            {
+              name: "nextTitle",
+              label: "下一个待办（可选）",
+              full: true,
+              placeholder: "如果已有明确跟进，在这里直接创建"
+            },
+            {
+              name: "nextDue",
+              label: "新待办 DDL",
+              type: "date",
+              value: isoDate(addDays(new Date(), 1))
+            },
+            {
+              name: "nextPriority",
+              label: "新待办优先级",
+              type: "select",
+              value: task.priority || "medium",
+              options: [["high", "高"], ["medium", "中"], ["low", "低"]]
+            }
+          ],
+          submitLabel: "确认完成",
+          onSubmit: values => {
+            const now = new Date().toISOString();
+            const comment = values.comment.trim();
+            const nextTitle = values.nextTitle.trim();
+
+            task.status = "done";
+            task.comments ||= [];
+            if (comment) {
+              task.comments.unshift({ id: uid("c"), text: comment, at: now, type: "completion" });
+            }
+
+            let nextTask = null;
+            if (nextTitle) {
+              nextTask = {
+                id: uid("t"),
+                title: nextTitle,
+                due: values.nextDue || isoDate(addDays(new Date(), 1)),
+                status: "todo",
+                priority: values.nextPriority || "medium",
+                comments: []
+              };
+              project.tasks.unshift(nextTask);
+              project.nextStep = nextTask.title;
+            } else if (project.nextStep === task.title) {
+              project.nextStep = project.tasks.find(item => item.status !== "done")?.title || "";
+            }
+
+            const updateParts = [`完成待办：${task.title}`];
+            if (comment) updateParts.push(`Comment：${comment}`);
+            if (nextTask) updateParts.push(`下一待办：${nextTask.title}（DDL：${formatDate(nextTask.due, true)}）`);
+            project.updates.unshift({ id: uid("u"), text: updateParts.join("\n"), at: now });
+            project.lastUpdated = now;
+            project.progress = Math.min(100, (Number(project.progress) || 0) + 5);
+            renderAll();
+            toast(nextTask ? "已完成，并创建下一待办" : "已完成待办");
+          }
+        });
+      }
+
+      function openFollowUpModal(projectId, taskId) {
+        const project = getProject(projectId);
+        const task = project?.tasks.find(item => item.id === taskId);
+        if (!project || !task || task.status === "done") return;
+        openModal({
+          title: "跟进未完成待办",
+          subtitle: `「${task.title}」会保持未完成；Comment、下一待办和 DDL 必填。`,
+          fields: [
+            {
+              name: "comment",
+              label: "Comment（必填）",
+              type: "textarea",
+              full: true,
+              required: true,
+              placeholder: "说明当前进展、阻塞或为什么尚未完成"
+            },
+            {
+              name: "nextTitle",
+              label: "下一个待办（必填）",
+              full: true,
+              required: true,
+              placeholder: "一个具体、可直接执行的下一行动"
+            },
+            {
+              name: "nextDue",
+              label: "下一待办 DDL",
+              type: "date",
+              required: true,
+              value: isoDate(addDays(new Date(), 1))
+            },
+            {
+              name: "nextPriority",
+              label: "下一待办优先级",
+              type: "select",
+              value: task.priority || "medium",
+              options: [["high", "高"], ["medium", "中"], ["low", "低"]]
+            }
+          ],
+          submitLabel: "记录跟进并添加",
+          onSubmit: values => {
+            const comment = values.comment.trim();
+            const nextTitle = values.nextTitle.trim();
+            if (!comment || !nextTitle || !values.nextDue) {
+              toast("未完成时必须填写 Comment、下一待办和 DDL");
+              return false;
+            }
+
+            const now = new Date().toISOString();
+            task.comments ||= [];
+            task.comments.unshift({ id: uid("c"), text: comment, at: now, type: "followup" });
+            const nextTask = {
+              id: uid("t"),
+              title: nextTitle,
+              due: values.nextDue,
+              status: "todo",
+              priority: values.nextPriority || "medium",
+              comments: []
+            };
+            project.tasks.unshift(nextTask);
+            project.nextStep = nextTask.title;
+            project.updates.unshift({
+              id: uid("u"),
+              text: `待办未完成：${task.title}\nComment：${comment}\n下一待办：${nextTask.title}（DDL：${formatDate(nextTask.due, true)}）`,
+              at: now
+            });
+            project.lastUpdated = now;
+            renderAll();
+            toast("已记录跟进；原待办保持未完成");
+          }
+        });
+      }
+
+      function openTaskModal(projectId, prefill = {}) {
+        const project = getProject(projectId);
+        if (!project) return;
+        openModal({
+          title: "直接添加待办",
+          subtitle: `添加到「${project.name}」；已有未完成任务不会被关闭。`,
+          fields: [
+            { name: "title", label: "行动内容", required: true, full: true, value: prefill.title, placeholder: "用动词开头，例如：整理访谈反馈" },
+            { name: "comment", label: "Comment（可选）", type: "textarea", full: true, value: prefill.comment, placeholder: "补充背景、预期结果或参考信息" },
+            { name: "due", label: "DDL", type: "date", required: true, value: prefill.due || project.deadline || isoDate(addDays(new Date(), 1)) },
+            { name: "priority", label: "优先级", type: "select", value: prefill.priority || "medium", options: [["high", "高"], ["medium", "中"], ["low", "低"]] },
+            {
+              name: "setNext",
+              label: "设为项目 Next Step",
+              type: "select",
+              value: project.nextStep ? "no" : "yes",
+              options: [["no", "否，保留当前 Next Step"], ["yes", "是"]]
+            }
+          ],
+          submitLabel: "添加",
+          onSubmit: values => {
+            const now = new Date().toISOString();
+            const comment = values.comment.trim();
+            const title = values.title.trim();
+            if (!title || !values.due) {
+              toast("请填写待办内容和 DDL");
+              return false;
+            }
+            const task = {
+              id: uid("t"),
+              title,
+              due: values.due,
+              status: "todo",
+              priority: values.priority,
+              comments: comment ? [{ id: uid("c"), text: comment, at: now, type: "creation" }] : []
+            };
+            project.tasks.unshift(task);
+            if (values.setNext === "yes") project.nextStep = task.title;
+            project.updates.unshift({
+              id: uid("u"),
+              text: `直接添加待办：${task.title}${comment ? `\nComment：${comment}` : ""}`,
+              at: now
+            });
+            project.lastUpdated = now;
+            renderAll();
+            toast("已添加并行待办");
+          }
+        });
+      }
+
+      function openUpdateModal(projectId) {
+        const project = getProject(projectId);
+        if (!project) return;
+        openModal({
+          title: "记录进展",
+          subtitle: `写入「${project.name}」的时间线`,
+          fields: [
+            { name: "update", label: "发生了什么？", type: "textarea", full: true, required: true, placeholder: "记录成果、决定、问题或阻塞" },
+            { name: "nextStep", label: "新的 Next Step（可选）", full: true, value: project.nextStep }
+          ],
+          submitLabel: "记录",
+          onSubmit: values => {
+            project.updates.unshift({ id: uid("u"), text: values.update.trim(), at: new Date().toISOString() });
+            if (values.nextStep.trim()) project.nextStep = values.nextStep.trim();
+            project.lastUpdated = new Date().toISOString();
+            renderAll();
+            toast("进展已记录");
+          }
+        });
+      }
+
+      function openProgressModal(projectId) {
+        const project = getProject(projectId);
+        if (!project) return;
+        openModal({
+          title: "更新完成度",
+          subtitle: "完成度用于快速表达整体状态，不要求绝对精确。",
+          fields: [
+            { name: "progress", label: "完成度（0–100）", type: "number", full: true, required: true, value: project.progress }
+          ],
+          submitLabel: "更新",
+          onSubmit: values => {
+            project.progress = Math.max(0, Math.min(100, Number(values.progress) || 0));
+            project.lastUpdated = new Date().toISOString();
+            project.updates.unshift({ id: uid("u"), text: `项目完成度更新为 ${project.progress}%。`, at: new Date().toISOString() });
+            renderAll();
+            toast("完成度已更新");
+          }
+        });
+      }
+
+      function openCaptureModal() {
+        openModal({
+          title: "快速记录",
+          subtitle: "先记下来，之后再归类。",
+          fields: [
+            { name: "text", label: "内容", type: "textarea", full: true, required: true, placeholder: "灵感、进展、待确认事项……" }
+          ],
+          submitLabel: "放入收集箱",
+          onSubmit: values => {
+            state.inbox.unshift({ id: uid("i"), text: values.text.trim(), at: new Date().toISOString() });
+            renderAll();
+            toast("已放入收集箱");
+          }
+        });
+      }
+
+      function openDataModal() {
+        openModal({
+          title: "备份与恢复",
+          subtitle: "数据默认只保存在当前浏览器。定期导出可以避免丢失。",
+          fields: [
+            { name: "action", label: "选择操作", type: "select", full: true, value: "export", options: [["export", "导出全部数据（JSON）"], ["import", "从备份恢复数据"]] },
+            { name: "backup", label: "粘贴备份内容（仅恢复时需要）", type: "textarea", full: true, placeholder: "打开之前导出的 JSON 文件，复制全部内容并粘贴到这里" }
+          ],
+          submitLabel: "继续",
+          onSubmit: values => {
+            if (values.action === "export") {
+              const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+              const link = document.createElement("a");
+              link.href = URL.createObjectURL(blob);
+              link.download = `project-pilot-backup-${isoDate(new Date())}.json`;
+              link.click();
+              setTimeout(() => URL.revokeObjectURL(link.href), 500);
+              toast("备份已导出");
+              return;
+            }
+            try {
+              const restored = JSON.parse(values.backup);
+              if (!restored || !Array.isArray(restored.projects)) throw new Error("invalid");
+              state = {
+                ...restored,
+                view: restored.view || "today",
+                projectFilter: restored.projectFilter || "active",
+                selectedProjectId: null,
+                inbox: restored.inbox || [],
+                messages: restored.messages || []
+              };
+              renderAll();
+              toast("数据已恢复");
+            } catch (error) {
+              toast("备份内容无效，请检查后重试");
+            }
+          }
+        });
+      }
+
+      function toast(message) {
+        const element = document.createElement("div");
+        element.className = "toast";
+        element.textContent = message;
+        qs("#toastStack").append(element);
+        setTimeout(() => element.remove(), 2600);
+      }
+
+      function addMessage(role, text) {
+        state.messages = state.messages || [];
+        state.messages.push({ id: uid("m"), role, text, at: new Date().toISOString() });
+        if (state.messages.length > 60) state.messages = state.messages.slice(-60);
+        saveState();
+        renderMessages();
+      }
+
+      function parseDateFromText(text) {
+        const now = startOfDay();
+        if (/后天/.test(text)) return isoDate(addDays(now, 2));
+        if (/明天/.test(text)) return isoDate(addDays(now, 1));
+        if (/今天|今日/.test(text)) return isoDate(now);
+
+        const numeric = text.match(/(20\d{2})[-/.年](\d{1,2})[-/.月](\d{1,2})日?/);
+        if (numeric) return `${numeric[1]}-${String(numeric[2]).padStart(2, "0")}-${String(numeric[3]).padStart(2, "0")}`;
+
+        const monthDay = text.match(/(\d{1,2})月(\d{1,2})日?/);
+        if (monthDay) {
+          let year = now.getFullYear();
+          const candidate = new Date(year, Number(monthDay[1]) - 1, Number(monthDay[2]));
+          if (candidate < addDays(now, -1)) year += 1;
+          return `${year}-${String(monthDay[1]).padStart(2, "0")}-${String(monthDay[2]).padStart(2, "0")}`;
+        }
+
+        const week = text.match(/(?:周|星期)([一二三四五六日天])/);
+        if (week) {
+          const targetMap = { "日": 0, "天": 0, "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6 };
+          const target = targetMap[week[1]];
+          let delta = (target - now.getDay() + 7) % 7;
+          if (delta === 0) delta = 7;
+          return isoDate(addDays(now, delta));
+        }
+        return "";
+      }
+
+      function findMentionedProject(text) {
+        const lower = text.toLowerCase();
+        return state.projects
+          .slice()
+          .sort((a, b) => b.name.length - a.name.length)
+          .find(project => lower.includes(project.name.toLowerCase()));
+      }
+
+      function extractNextStep(text) {
+        const match = text.match(/(?:下一步|next\s*step)\s*(?:是|为|：|:)?\s*([^，。；;\n]+?)(?=\s*(?:截止|ddl|周[一二三四五六日天]|星期[一二三四五六日天]|今天|明天|后天|\d{1,2}月\d{1,2}日)|$)/i);
+        return match?.[1]?.trim() || "";
+      }
+
+      function assistantTodaySummary() {
+        const tasks = focusTasks().slice(0, 3);
+        const overdue = allTasks(false).filter(task => daysUntil(task.due) < 0);
+        if (!tasks.length) return "今天没有未完成待办。你可以休息一下，或为某个项目定义新的 Next Step。";
+        const lines = tasks.map((task, index) => `${index + 1}. ${task.title}（${task.projectName} · ${dueInfo(task.due).label}）`);
+        return `今天建议按这个顺序推进：\n\n${lines.join("\n")}\n\n${overdue.length ? `其中 ${overdue.length} 项已经逾期，建议先确认是否仍然有效。` : "目前没有逾期任务。"}`;
+      }
+
+      let assistantBusy = false;
+
+      function setAssistantStatus(mode) {
+        const status = qs("#aiStatus");
+        if (!status) return;
+        const labels = {
+          checking: "检查 Google Cloud 连接…",
+          cloud: "Gemini · Google Cloud",
+          local: "本地规则回退 · GCP 未连接",
+          error: "本地规则回退 · GCP 暂不可用"
+        };
+        status.textContent = labels[mode] || labels.checking;
+      }
+
+      function resolveOperationProject(operation) {
+        if (operation.projectId) {
+          const byId = getProject(operation.projectId);
+          if (byId) return byId;
+        }
+        const name = (operation.projectName || "").trim().toLowerCase();
+        if (!name) return null;
+        const exact = state.projects.find(project => project.name.toLowerCase() === name);
+        if (exact) return exact;
+        const matches = state.projects.filter(project =>
+          project.name.toLowerCase().includes(name) || name.includes(project.name.toLowerCase())
+        );
+        return matches.length === 1 ? matches[0] : null;
+      }
+
+      function resolveOperationTask(project, operation) {
+        if (!project) return null;
+        if (operation.taskId) {
+          const byId = project.tasks.find(task => task.id === operation.taskId);
+          if (byId) return byId;
+        }
+        const title = (operation.taskTitle || "").trim().toLowerCase();
+        if (!title) return null;
+        const exact = project.tasks.find(task => task.title.toLowerCase() === title);
+        if (exact) return exact;
+        const matches = project.tasks.filter(task =>
+          task.title.toLowerCase().includes(title) || title.includes(task.title.toLowerCase())
+        );
+        return matches.length === 1 ? matches[0] : null;
+      }
+
+      function applyAssistantOperations(operations = []) {
+        let changed = false;
+        let applied = 0;
+        let skipped = 0;
+        let pendingModal = null;
+
+        for (const operation of operations.slice(0, 5)) {
+          const now = new Date().toISOString();
+
+          if (operation.type === "create_project") {
+            if (state.projects.some(project => project.name.toLowerCase() === operation.projectName.toLowerCase())) {
+              skipped += 1;
+              continue;
+            }
+            const project = {
+              id: uid("p"),
+              name: operation.projectName,
+              description: operation.goal || "",
+              goal: operation.goal || "",
+              status: "active",
+              priority: operation.priority || "medium",
+              deadline: operation.deadline,
+              progress: 0,
+              color: colors[state.projects.length % colors.length],
+              nextStep: operation.nextStep,
+              lastUpdated: now,
+              tasks: [{
+                id: uid("t"),
+                title: operation.nextStep,
+                due: operation.deadline,
+                status: "todo",
+                priority: operation.priority || "medium",
+                comments: []
+              }],
+              updates: [{ id: uid("u"), text: "通过 Google Cloud 助手创建项目。", at: now }]
+            };
+            state.projects.unshift(project);
+            changed = true;
+            applied += 1;
+            continue;
+          }
+
+          if (operation.type === "open_project_form") {
+            if (!pendingModal) {
+              pendingModal = () => openProjectModal({
+                name: operation.projectName,
+                goal: operation.goal,
+                nextStep: operation.nextStep,
+                deadline: operation.deadline
+              });
+              applied += 1;
+            }
+            continue;
+          }
+
+          const project = resolveOperationProject(operation);
+          if (!project) {
+            skipped += 1;
+            continue;
+          }
+
+          if (operation.type === "record_update") {
+            project.updates ||= [];
+            project.updates.unshift({ id: uid("u"), text: operation.comment, at: now });
+            project.lastUpdated = now;
+            changed = true;
+            applied += 1;
+            continue;
+          }
+
+          if (operation.type === "create_task") {
+            const duplicate = project.tasks.some(task =>
+              task.status !== "done" &&
+              task.title.toLowerCase() === operation.title.toLowerCase() &&
+              task.due === operation.due
+            );
+            if (duplicate) {
+              skipped += 1;
+              continue;
+            }
+            const task = {
+              id: uid("t"),
+              title: operation.title,
+              due: operation.due,
+              status: "todo",
+              priority: operation.priority || "medium",
+              comments: operation.comment
+                ? [{ id: uid("c"), text: operation.comment, at: now, type: "creation" }]
+                : []
+            };
+            project.tasks.unshift(task);
+            if (operation.setAsNext || !project.nextStep) project.nextStep = task.title;
+            project.updates ||= [];
+            project.updates.unshift({
+              id: uid("u"),
+              text: `通过助手直接添加待办：${task.title}${operation.comment ? `\nComment：${operation.comment}` : ""}`,
+              at: now
+            });
+            project.lastUpdated = now;
+            changed = true;
+            applied += 1;
+            continue;
+          }
+
+          const task = resolveOperationTask(project, operation);
+          if (!task || task.status === "done") {
+            skipped += 1;
+            continue;
+          }
+          if (!pendingModal && operation.type === "open_complete_task") {
+            pendingModal = () => openCompletionModal(project.id, task.id);
+            applied += 1;
+          } else if (!pendingModal && operation.type === "open_followup_task") {
+            pendingModal = () => openFollowUpModal(project.id, task.id);
+            applied += 1;
+          }
+        }
+
+        if (changed) renderAll();
+        if (pendingModal) pendingModal();
+        return { applied, skipped };
+      }
+
+      async function checkAssistantHealth() {
+        setAssistantStatus("checking");
+        try {
+          const response = await fetch("/api/health", { headers: { Accept: "application/json" } });
+          if (!response.ok) throw new Error("health check failed");
+          const health = await response.json();
+          setAssistantStatus(health.aiConfigured ? "cloud" : "local");
+        } catch (error) {
+          setAssistantStatus("local");
+        }
+      }
+
+      async function handleAssistantInput(rawText) {
+        const text = rawText.trim();
+        if (!text || assistantBusy) return;
+
+        addMessage("user", text);
+        qs("#assistantInput").value = "";
+        autoResizeComposer();
+        assistantBusy = true;
+        qs("#sendButton").disabled = true;
+        qs("#sendButton").textContent = "…";
+
+        try {
+          const response = await fetch("/api/assistant", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({
+              message: text,
+              today: isoDate(new Date()),
+              projects: state.projects
+            })
+          });
+          if (!response.ok) throw new Error(`assistant unavailable (${response.status})`);
+          const result = await response.json();
+          const outcome = applyAssistantOperations(result.operations || []);
+          const safetyNote = outcome.skipped
+            ? "\n\n有一项更新无法唯一匹配，因此没有执行；请补充项目或待办名称。"
+            : "";
+          addMessage("assistant", (result.reply || "已处理。") + safetyNote);
+          setAssistantStatus("cloud");
+        } catch (error) {
+          setAssistantStatus("error");
+          handleAssistantInputLocal(text);
+        } finally {
+          assistantBusy = false;
+          qs("#sendButton").disabled = false;
+          qs("#sendButton").textContent = "↑";
+        }
+      }
+
+      function handleAssistantInputLocal(text) {
+        setTimeout(() => {
+          if (/今天.*(做什么|安排|计划)|优先.*什么|next.*step/i.test(text)) {
+            addMessage("assistant", assistantTodaySummary());
+            return;
+          }
+
+          if (/逾期|过期/.test(text)) {
+            const overdue = allTasks(false).filter(task => daysUntil(task.due) < 0);
+            const reply = overdue.length
+              ? `目前有 ${overdue.length} 项逾期：\n\n${overdue.map(task => `• ${task.title}（${task.projectName} · ${dueInfo(task.due).label}）`).join("\n")}\n\n建议逐项决定：今天完成、重新安排，或取消。`
+              : "目前没有逾期任务，所有 DDL 都在计划内。";
+            addMessage("assistant", reply);
+            return;
+          }
+
+          const createMatch = text.match(/(?:新建|新增|创建)(?:一个)?项目\s*[：:]?\s*([^，。,.\n]+?)(?=\s*(?:，|,|。|截止|ddl|下一步)|$)/i);
+          if (createMatch) {
+            const name = createMatch[1].trim();
+            const due = parseDateFromText(text) || isoDate(addDays(new Date(), 30));
+            const nextStep = extractNextStep(text);
+            if (!nextStep) {
+              addMessage("assistant", `好的，项目名称是「${name}」。还缺一个可执行的 Next Step，我已经打开创建表单供你补充。`);
+              openProjectModal({ name, deadline: due });
+            } else {
+              const project = {
+                id: uid("p"), name, description: "", goal: "", status: "active",
+                priority: "medium", deadline: due, progress: 0,
+                color: colors[state.projects.length % colors.length],
+                nextStep, lastUpdated: new Date().toISOString(),
+                tasks: [{ id: uid("t"), title: nextStep, due, status: "todo", priority: "medium" }],
+                updates: [{ id: uid("u"), text: "通过助手创建项目。", at: new Date().toISOString() }]
+              };
+              state.projects.unshift(project);
+              renderAll();
+              addMessage("assistant", `已创建「${name}」。\n\nNext Step：${nextStep}\nDDL：${formatDate(due, true)}`);
+            }
+            return;
+          }
+
+          if (/^(完成|搞定|做完)/.test(text)) {
+            const query = text.replace(/^(完成|搞定|做完)(了|一下)?\s*[：:]?\s*/, "").replace(/[。！!]/g, "").trim();
+            const matches = allTasks(false).filter(task =>
+              task.title.includes(query) || query.includes(task.title)
+            );
+            if (matches.length === 1) {
+              openCompletionModal(matches[0].projectId, matches[0].id);
+              addMessage("assistant", `已找到「${matches[0].title}」。请在弹出的完成窗口中确认，并可选择填写 Comment 或创建下一待办。`);
+            } else if (matches.length > 1) {
+              addMessage("assistant", `找到了多个相似待办：\n\n${matches.map(task => `• ${task.title}（${task.projectName}）`).join("\n")}\n\n请带上项目名称再告诉我。`);
+            } else {
+              addMessage("assistant", `我没有找到与「${query}」对应的未完成待办。你可以带上项目名称，或先把它添加为待办。`);
+            }
+            return;
+          }
+
+          const project = findMentionedProject(text);
+          if (project) {
+            const nextStep = extractNextStep(text);
+            const due = parseDateFromText(text);
+            project.updates.unshift({ id: uid("u"), text, at: new Date().toISOString() });
+            project.lastUpdated = new Date().toISOString();
+            let response = `已记录到「${project.name}」的进展时间线。`;
+
+            if (nextStep) {
+              project.nextStep = nextStep;
+              let task = project.tasks.find(item => item.title === nextStep && item.status !== "done");
+              if (!task) {
+                task = {
+                  id: uid("t"), title: nextStep, due: due || project.deadline,
+                  status: "todo", priority: project.priority || "medium"
+                };
+                project.tasks.unshift(task);
+              } else if (due) {
+                task.due = due;
+              }
+              response += `\n\nNext Step：${nextStep}`;
+              response += `\nDDL：${formatDate(task.due, true)}`;
+            } else {
+              response += `\n\n当前 Next Step 仍是：${project.nextStep || "尚未设置"}`;
+              response += "\n如果它已经变化，可以直接说“下一步……，周三前完成”。";
+            }
+            renderAll();
+            addMessage("assistant", response);
+            return;
+          }
+
+          state.inbox.unshift({ id: uid("i"), text, at: new Date().toISOString() });
+          renderAll();
+          addMessage("assistant", "我暂时无法判断这条内容属于哪个项目，所以先安全地放进了收集箱。下次带上项目名称，我就能自动归档并更新 Next Step。");
+        }, 260);
+      }
+
+      function autoResizeComposer() {
+        const input = qs("#assistantInput");
+        input.style.height = "auto";
+        input.style.height = Math.min(input.scrollHeight, 110) + "px";
+      }
+
+      qsa(".nav-button").forEach(button => button.addEventListener("click", () => switchView(button.dataset.view)));
+      qs("#newProjectButton").addEventListener("click", () => openProjectModal());
+      qs("#dataButton").addEventListener("click", openDataModal);
+      qs("#modalClose").addEventListener("click", closeModal);
+      qs("#modalBackdrop").addEventListener("click", event => {
+        if (event.target === qs("#modalBackdrop")) closeModal();
+      });
+      qs("#sendButton").addEventListener("click", () => handleAssistantInput(qs("#assistantInput").value));
+      qs("#assistantInput").addEventListener("input", autoResizeComposer);
+      qs("#assistantInput").addEventListener("keydown", event => {
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          handleAssistantInput(event.currentTarget.value);
+        }
+      });
+      qsa(".quick-prompt").forEach(button => button.addEventListener("click", () => {
+        const text = button.textContent;
+        if (text === "新增项目") {
+          openProjectModal();
+        } else {
+          handleAssistantInput(text);
+        }
+      }));
+
+      qs("#assistantToggle").addEventListener("click", () => {
+        qs("#assistantPanel").classList.add("open");
+        setTimeout(() => qs("#assistantInput").focus(), 220);
+      });
+      qs("#closeAssistant").addEventListener("click", () => qs("#assistantPanel").classList.remove("open"));
+
+      document.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+          closeModal();
+          qs("#assistantPanel").classList.remove("open");
+        }
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+          event.preventDefault();
+          qs("#assistantPanel").classList.add("open");
+          qs("#assistantInput").focus();
+        }
+      });
+
+      qs("#dateLine").textContent = new Intl.DateTimeFormat("zh-CN", {
+        year: "numeric", month: "long", day: "numeric", weekday: "long"
+      }).format(new Date());
+
+      renderAll();
+      checkAssistantHealth();
+    })();
+  </script>
+</body>
+</html>
