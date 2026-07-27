@@ -1,3 +1,5 @@
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
@@ -9,6 +11,8 @@ const port = Number(process.env.PORT || 8080);
 const projectId = process.env.GOOGLE_CLOUD_PROJECT || process.env.GCLOUD_PROJECT || "";
 const location = process.env.GOOGLE_CLOUD_LOCATION || "global";
 const model = process.env.GOOGLE_GENAI_MODEL || "gemini-2.5-flash";
+const stateFile = process.env.PROJECT_PILOT_DATA_FILE
+  || path.join(os.homedir(), ".project-pilot", "state.json");
 
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
@@ -38,9 +42,51 @@ app.get("/api/health", (_request, response) => {
     ok: true,
     aiConfigured: Boolean(projectId),
     provider: "Google Cloud Vertex AI",
+    authMode: projectId ? "adc" : "unconfigured",
     location,
     model
   });
+});
+
+app.get("/api/state", async (_request, response, next) => {
+  try {
+    const saved = JSON.parse(await readFile(stateFile, "utf8"));
+    if (!saved || !Array.isArray(saved.projects)) {
+      response.status(500).json({ error: "保存的数据格式无效。" });
+      return;
+    }
+    response.json({ state: saved });
+  } catch (error) {
+    if (error?.code === "ENOENT") {
+      response.status(404).json({ error: "尚无服务器备份。" });
+      return;
+    }
+    next(error);
+  }
+});
+
+app.put("/api/state", async (request, response, next) => {
+  try {
+    const candidate = request.body;
+    if (!candidate || !Array.isArray(candidate.projects)) {
+      response.status(400).json({ error: "项目数据格式无效。" });
+      return;
+    }
+
+    const serialized = JSON.stringify(candidate, null, 2);
+    if (Buffer.byteLength(serialized, "utf8") > 700_000) {
+      response.status(413).json({ error: "项目数据过大，无法保存。" });
+      return;
+    }
+
+    await mkdir(path.dirname(stateFile), { recursive: true });
+    const temporaryFile = `${stateFile}.${process.pid}.tmp`;
+    await writeFile(temporaryFile, serialized, { encoding: "utf8", mode: 0o600 });
+    await rename(temporaryFile, stateFile);
+    response.json({ ok: true, savedAt: new Date().toISOString() });
+  } catch (error) {
+    next(error);
+  }
 });
 
 app.post("/api/assistant", async (request, response) => {
@@ -108,5 +154,5 @@ app.use((error, _request, response, _next) => {
 
 app.listen(port, "0.0.0.0", () => {
   console.log(`Project Pilot listening on port ${port}`);
+  console.log(`Project data file: ${stateFile}`);
 });
-

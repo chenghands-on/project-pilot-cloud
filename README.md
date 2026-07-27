@@ -1,8 +1,9 @@
 # Project Pilot Cloud
 
-Project Pilot 是一个“对话 + 仪表盘”的研究项目助手。页面数据默认保存在
-当前浏览器的 `localStorage`；对话时，当前项目摘要会通过服务端发送到
-Google Cloud Vertex AI。浏览器里不存放 GCP API key。
+Project Pilot 是一个“对话 + 仪表盘”的研究项目助手。页面更新会自动保存到
+浏览器 `localStorage`，同时写入 Cloud Shell 持久化目录中的
+`~/.project-pilot/state.json`。对话时，当前项目摘要会通过服务端发送到
+Google Cloud Vertex AI；认证只使用 ADC。
 
 ## 待办交互
 
@@ -22,6 +23,23 @@ npm start
 
 打开 `http://localhost:8080`。未配置 GCP 时，页面自动使用内置本地规则作为
 对话回退；仪表盘和所有待办交互仍可用。
+
+## Cloud Shell 日常启动
+
+第一次下载代码后运行：
+
+```bash
+cd ~/project-pilot-cloud
+bash start-pilot.sh
+```
+
+看到 `Project Pilot listening on port 8080` 后，点击 Cloud Shell 工具栏中的
+**Web preview → Preview on port 8080**。以后每次启动仍然只需要执行同一条
+`bash start-pilot.sh` 命令。
+
+脚本会固定使用项目 `soe-mathoragent`、区域 `global` 和模型
+`gemini-2.5-flash`，并且只在缺少依赖时运行 `npm ci`。Cloud Shell 重启后，
+页面会从 `~/.project-pilot/state.json` 自动恢复数据。
 
 若要在本机测试 Vertex AI，请先使用 Google Cloud CLI 建立 ADC：
 
@@ -92,9 +110,10 @@ Cloud Run 控制台完成一次 OAuth 配置。
 
 | 环境变量 | 默认值 | 用途 |
 | --- | --- | --- |
-| `GOOGLE_CLOUD_PROJECT` | 无 | GCP 项目 ID，必填 |
+| `GOOGLE_CLOUD_PROJECT` | 无 | 使用 ADC 时的 GCP 项目 ID |
 | `GOOGLE_CLOUD_LOCATION` | `global` | Vertex AI 区域 |
 | `GOOGLE_GENAI_MODEL` | `gemini-2.5-flash` | Gemini 模型 |
+| `PROJECT_PILOT_DATA_FILE` | `~/.project-pilot/state.json` | 持久化数据文件，可选 |
 | `PORT` | `8080` | HTTP 端口 |
 
 健康检查：`GET /api/health`

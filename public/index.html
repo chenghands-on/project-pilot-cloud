@@ -946,7 +946,7 @@
         </button>
         <div class="storage-note">
           <span class="storage-dot"></span>
-          <span>自动保存在此浏览器</span>
+          <span id="storageStatus">正在载入保存的数据…</span>
         </div>
       </div>
     </aside>
@@ -1282,9 +1282,66 @@
       }
 
       let state = loadState();
+      let serverStorageReady = false;
+      let serverSaveTimer = null;
+      let serverSaveQueue = Promise.resolve();
+
+      function normalizeState(saved) {
+        if (!saved || !Array.isArray(saved.projects)) return null;
+        saved.view ||= "today";
+        saved.projectFilter ||= "active";
+        saved.inbox ||= [];
+        saved.messages ||= [];
+        return saved;
+      }
+
+      function setStorageStatus(message) {
+        const element = qs("#storageStatus");
+        if (element) element.textContent = message;
+      }
+
+      async function loadServerState() {
+        try {
+          const response = await fetch("/api/state", {
+            credentials: "same-origin",
+            headers: { Accept: "application/json" }
+          });
+          if (response.status === 404) return null;
+          if (!response.ok) throw new Error(`state load failed (${response.status})`);
+          const result = await response.json();
+          return normalizeState(result.state);
+        } catch (error) {
+          console.warn("Unable to load server state", error);
+          setStorageStatus("服务器备份暂不可用 · 浏览器仍会保存");
+          return null;
+        }
+      }
 
       function saveState() {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (!serverStorageReady) return;
+
+        setStorageStatus("正在保存…");
+        clearTimeout(serverSaveTimer);
+        serverSaveTimer = setTimeout(() => {
+          const snapshot = JSON.stringify(state);
+          serverSaveQueue = serverSaveQueue
+            .catch(() => {})
+            .then(async () => {
+              const response = await fetch("/api/state", {
+                method: "PUT",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json", Accept: "application/json" },
+                body: snapshot
+              });
+              if (!response.ok) throw new Error(`state save failed (${response.status})`);
+              setStorageStatus("已自动保存到 Cloud Shell");
+            })
+            .catch(error => {
+              console.warn("Unable to save server state", error);
+              setStorageStatus("服务器保存失败 · 浏览器已保存");
+            });
+        }, 350);
       }
 
       function allTasks(includeDone = true) {
@@ -2136,7 +2193,7 @@
       function openDataModal() {
         openModal({
           title: "备份与恢复",
-          subtitle: "数据默认只保存在当前浏览器。定期导出可以避免丢失。",
+          subtitle: "数据会自动保存到浏览器和 Cloud Shell；你也可以导出离线备份。",
           fields: [
             { name: "action", label: "选择操作", type: "select", full: true, value: "export", options: [["export", "导出全部数据（JSON）"], ["import", "从备份恢复数据"]] },
             { name: "backup", label: "粘贴备份内容（仅恢复时需要）", type: "textarea", full: true, placeholder: "打开之前导出的 JSON 文件，复制全部内容并粘贴到这里" }
@@ -2603,8 +2660,18 @@
         year: "numeric", month: "long", day: "numeric", weekday: "long"
       }).format(new Date());
 
-      renderAll();
-      checkAssistantHealth();
+      async function initialize() {
+        const serverState = await loadServerState();
+        if (serverState) {
+          state = serverState;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        }
+        serverStorageReady = true;
+        renderAll();
+        checkAssistantHealth();
+      }
+
+      initialize();
     })();
   </script>
 </body>
