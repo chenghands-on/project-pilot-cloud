@@ -383,9 +383,12 @@
     .task-check:hover { border-color: var(--violet); }
     .task-check.done { border-color: var(--violet); background: var(--violet); color: white; }
     .task-check.done::after { content: "✓"; font-size: 13px; font-weight: 900; }
+    .task-check.closed { border-color: #b9b4aa; background: #d8d4cc; color: #655f57; }
+    .task-check.closed::after { content: "×"; font-size: 14px; font-weight: 900; }
 
     .task-title { margin: 0 0 6px; font-size: 13px; font-weight: 780; }
     .task-title.done { color: #9aa49e; text-decoration: line-through; }
+    .task-title.closed { color: #9a958d; text-decoration: line-through; text-decoration-style: dashed; }
     .task-note {
       max-width: 520px;
       margin: 7px 0 0;
@@ -408,6 +411,7 @@
     .due-pill.soon { color: #805116; background: #fff1d8; }
     .due-pill.overdue { color: #a3382e; background: #ffe5e1; }
     .due-pill.today { color: #44328c; background: var(--violet-soft); }
+    .due-pill.closed { color: #665f55; background: #ece9e3; }
 
     .project-grid {
       display: grid;
@@ -597,6 +601,14 @@
       padding: 0 8px;
       color: #4f3c9d;
       background: var(--violet-soft);
+      font-size: 9px;
+      font-weight: 850;
+    }
+    .close-task-button {
+      width: auto;
+      padding: 0 8px;
+      color: #7b5540;
+      background: #f6ebe4;
       font-size: 9px;
       font-weight: 850;
     }
@@ -1347,9 +1359,19 @@
       function allTasks(includeDone = true) {
         return state.projects.flatMap(project =>
           (project.tasks || [])
-            .filter(task => includeDone || task.status !== "done")
+            .filter(task => includeDone || isTaskOpen(task))
             .map(task => ({ ...task, projectId: project.id, projectName: project.name, projectColor: project.color }))
         );
+      }
+
+      function isTaskOpen(task) {
+        return task?.status !== "done" && task?.status !== "closed";
+      }
+
+      function taskStatusClass(task) {
+        if (task?.status === "done") return "done";
+        if (task?.status === "closed") return "closed";
+        return "";
       }
 
       function daysUntil(dateString) {
@@ -1611,7 +1633,7 @@
 
       function renderProjectDetail(project) {
         const due = dueInfo(project.deadline);
-        const openTasks = (project.tasks || []).filter(task => task.status !== "done");
+        const openTasks = (project.tasks || []).filter(isTaskOpen);
         const hasProgress = project.progress !== null && project.progress !== undefined && project.progress !== "";
         const progress = hasProgress ? Number(project.progress) : 0;
         return `
@@ -1640,7 +1662,7 @@
               <header class="panel-head">
                 <div>
                   <h2>待办事项 · ${openTasks.length}</h2>
-                  <p class="panel-hint">勾选＝完成并复盘 · 跟进＝保留原任务并创建下一待办</p>
+                  <p class="panel-hint">勾选＝完成 · 跟进＝保留并创建下一待办 · 结束＝未完成但终止</p>
                 </div>
                 <button class="button small" id="addTaskButton">＋ 直接添加</button>
               </header>
@@ -1649,16 +1671,19 @@
                   const dueTask = dueInfo(task.due);
                   return `
                     <div class="detail-task">
-                      <button class="task-check ${task.status === "done" ? "done" : ""}" data-toggle-task="${project.id}:${task.id}" aria-label="${task.status === "done" ? "重新打开" : "完成"} ${escapeHtml(task.title)}"></button>
+                      <button class="task-check ${taskStatusClass(task)}" data-toggle-task="${project.id}:${task.id}" aria-label="${isTaskOpen(task) ? "完成" : "重新打开"} ${escapeHtml(task.title)}"></button>
                       <div>
-                        <p class="task-title ${task.status === "done" ? "done" : ""}">${escapeHtml(task.title)}</p>
-                        <span class="due-pill ${dueTask.className}">${dueTask.label}</span>
+                        <p class="task-title ${taskStatusClass(task)}">${escapeHtml(task.title)}</p>
+                        ${task.status === "closed"
+                          ? `<span class="due-pill closed">未完成 · 已结束</span>`
+                          : `<span class="due-pill ${dueTask.className}">${dueTask.label}</span>`}
                         ${task.notes ? `<p class="task-note">${escapeHtml(task.notes)}</p>` : ""}
-                        ${task.comments?.length ? `<p class="task-comment"><strong>Comment</strong> · ${escapeHtml(task.comments[0].text)}</p>` : ""}
+                        ${task.comments?.length ? `<p class="task-comment"><strong>${task.status === "closed" ? "结束原因" : "Comment"}</strong> · ${escapeHtml(task.comments[0].text)}</p>` : ""}
                       </div>
                       <div class="detail-task-actions">
-                        ${task.status !== "done" ? `<button class="icon-button followup-button" data-followup-task="${task.id}" title="任务未完成，记录 Comment 并添加下一待办">↻ 跟进</button>` : ""}
-                        ${task.status !== "done" ? `<button class="icon-button ${project.nextStep === task.title ? "next-active" : ""}" data-set-next="${task.id}" title="设为 Next Step" aria-label="设为 Next Step">★</button>` : ""}
+                        ${isTaskOpen(task) ? `<button class="icon-button followup-button" data-followup-task="${task.id}" title="任务未完成，记录 Comment 并添加下一待办">↻ 跟进</button>` : ""}
+                        ${isTaskOpen(task) ? `<button class="icon-button close-task-button" data-close-task="${task.id}" title="任务未完成但结束，必须说明原因">结束</button>` : ""}
+                        ${isTaskOpen(task) ? `<button class="icon-button ${project.nextStep === task.title ? "next-active" : ""}" data-set-next="${task.id}" title="设为 Next Step" aria-label="设为 Next Step">★</button>` : ""}
                         <button class="icon-button" data-delete-task="${task.id}" title="删除任务" aria-label="删除任务">×</button>
                       </div>
                     </div>
@@ -1775,6 +1800,9 @@
         qsa("[data-followup-task]").forEach(button => button.addEventListener("click", () => {
           openFollowUpModal(state.selectedProjectId, button.dataset.followupTask);
         }));
+        qsa("[data-close-task]").forEach(button => button.addEventListener("click", () => {
+          openCloseTaskModal(state.selectedProjectId, button.dataset.closeTask);
+        }));
         qsa("[data-set-next]").forEach(button => button.addEventListener("click", () => {
           const project = getProject(state.selectedProjectId);
           const task = project.tasks.find(item => item.id === button.dataset.setNext);
@@ -1788,7 +1816,7 @@
           const task = project.tasks.find(item => item.id === button.dataset.deleteTask);
           project.tasks = project.tasks.filter(item => item.id !== button.dataset.deleteTask);
           if (project.nextStep === task?.title) {
-            project.nextStep = project.tasks.find(item => item.status !== "done")?.title || "";
+            project.nextStep = project.tasks.find(isTaskOpen)?.title || "";
           }
           renderAll();
           toast("待办已删除");
@@ -1812,14 +1840,18 @@
         const project = getProject(projectId);
         const task = project?.tasks.find(item => item.id === taskId);
         if (!task) return;
-        if (task.status !== "done") {
+        if (isTaskOpen(task)) {
           openCompletionModal(projectId, taskId);
           return;
         }
+        const previousStatus = task.status;
         task.status = "todo";
+        delete task.closedAt;
         project.lastUpdated = new Date().toISOString();
         project.nextStep ||= task.title;
-        project.progress = Math.max(0, (project.progress || 0) - 5);
+        if (previousStatus === "done") {
+          project.progress = Math.max(0, (project.progress || 0) - 5);
+        }
         project.updates.unshift({
           id: uid("u"),
           text: `重新打开待办：${task.title}`,
@@ -1835,7 +1867,7 @@
           openTaskModal(projectId);
           return;
         }
-        let task = project.tasks.find(item => item.title === project.nextStep && item.status !== "done");
+        let task = project.tasks.find(item => item.title === project.nextStep && isTaskOpen(item));
         if (!task) {
           task = {
             id: uid("t"),
@@ -1939,7 +1971,7 @@
       function openCompletionModal(projectId, taskId) {
         const project = getProject(projectId);
         const task = project?.tasks.find(item => item.id === taskId);
-        if (!project || !task || task.status === "done") return;
+        if (!project || !task || !isTaskOpen(task)) return;
         openModal({
           title: "完成待办",
           subtitle: `完成「${task.title}」。Comment 和下一条待办都可以留空。`,
@@ -1996,7 +2028,7 @@
               project.tasks.unshift(nextTask);
               project.nextStep = nextTask.title;
             } else if (project.nextStep === task.title) {
-              project.nextStep = project.tasks.find(item => item.status !== "done")?.title || "";
+              project.nextStep = project.tasks.find(isTaskOpen)?.title || "";
             }
 
             const updateParts = [`完成待办：${task.title}`];
@@ -2014,7 +2046,7 @@
       function openFollowUpModal(projectId, taskId) {
         const project = getProject(projectId);
         const task = project?.tasks.find(item => item.id === taskId);
-        if (!project || !task || task.status === "done") return;
+        if (!project || !task || !isTaskOpen(task)) return;
         openModal({
           title: "跟进未完成待办",
           subtitle: `「${task.title}」会保持未完成；Comment、下一待办和 DDL 必填。`,
@@ -2079,6 +2111,53 @@
             project.lastUpdated = now;
             renderAll();
             toast("已记录跟进；原待办保持未完成");
+          }
+        });
+      }
+
+      function openCloseTaskModal(projectId, taskId) {
+        const project = getProject(projectId);
+        const task = project?.tasks.find(item => item.id === taskId);
+        if (!project || !task || !isTaskOpen(task)) return;
+        openModal({
+          title: "未完成但结束",
+          subtitle: `「${task.title}」将停止，不再计入未完成、逾期或 Next Step。必须注明原因。`,
+          fields: [
+            {
+              name: "reason",
+              label: "结束原因（必填）",
+              type: "textarea",
+              full: true,
+              required: true,
+              placeholder: "例如：方向不再相关、依赖已取消、收益不足，或已由其他任务替代"
+            }
+          ],
+          submitLabel: "确认结束",
+          onSubmit: values => {
+            const reason = values.reason.trim();
+            if (!reason) {
+              toast("未完成但结束时必须填写原因");
+              return false;
+            }
+
+            const now = new Date().toISOString();
+            task.status = "closed";
+            task.closedAt = now;
+            task.comments ||= [];
+            task.comments.unshift({ id: uid("c"), text: reason, at: now, type: "closure" });
+
+            if (project.nextStep === task.title) {
+              project.nextStep = project.tasks.find(isTaskOpen)?.title || "";
+            }
+            project.updates ||= [];
+            project.updates.unshift({
+              id: uid("u"),
+              text: `待办未完成但结束：${task.title}\n原因：${reason}`,
+              at: now
+            });
+            project.lastUpdated = now;
+            renderAll();
+            toast("待办已结束并记录原因");
           }
         });
       }
@@ -2412,7 +2491,7 @@
 
           if (operation.type === "create_task") {
             const duplicate = project.tasks.some(task =>
-              task.status !== "done" &&
+              isTaskOpen(task) &&
               task.title.toLowerCase() === operation.title.toLowerCase() &&
               task.due === operation.due
             );
@@ -2445,7 +2524,7 @@
           }
 
           const task = resolveOperationTask(project, operation);
-          if (!task || task.status === "done") {
+          if (!task || !isTaskOpen(task)) {
             skipped += 1;
             continue;
           }
@@ -2454,6 +2533,9 @@
             applied += 1;
           } else if (!pendingModal && operation.type === "open_followup_task") {
             pendingModal = () => openFollowUpModal(project.id, task.id);
+            applied += 1;
+          } else if (!pendingModal && operation.type === "open_close_task") {
+            pendingModal = () => openCloseTaskModal(project.id, task.id);
             applied += 1;
           }
         }
@@ -2531,6 +2613,27 @@
             return;
           }
 
+          if (/(未完成但结束|不做了|取消(?:这个|该)?待办|放弃(?:这个|该)?待办|结束(?:这个|该)?待办)/.test(text)) {
+            const matches = allTasks(false).filter(task =>
+              text.toLowerCase().includes(task.title.toLowerCase())
+              || task.title.toLowerCase().includes(
+                text
+                  .replace(/未完成但结束|不做了|取消(?:这个|该)?待办|放弃(?:这个|该)?待办|结束(?:这个|该)?待办/g, "")
+                  .replace(/[，。！!：:\s]/g, "")
+                  .toLowerCase()
+              )
+            );
+            if (matches.length === 1) {
+              openCloseTaskModal(matches[0].projectId, matches[0].id);
+              addMessage("assistant", `已找到「${matches[0].title}」。请在弹窗中填写原因并确认“未完成但结束”。`);
+            } else if (matches.length > 1) {
+              addMessage("assistant", `找到了多个可能的待办：\n\n${matches.map(task => `• ${task.title}（${task.projectName}）`).join("\n")}\n\n请带上项目名称再告诉我。`);
+            } else {
+              addMessage("assistant", "我没有唯一找到要结束的未完成待办。请同时写出项目名称和待办名称。");
+            }
+            return;
+          }
+
           const createMatch = text.match(/(?:新建|新增|创建)(?:一个)?项目\s*[：:]?\s*([^，。,.\n]+?)(?=\s*(?:，|,|。|截止|ddl|下一步)|$)/i);
           if (createMatch) {
             const name = createMatch[1].trim();
@@ -2581,7 +2684,7 @@
 
             if (nextStep) {
               project.nextStep = nextStep;
-              let task = project.tasks.find(item => item.title === nextStep && item.status !== "done");
+              let task = project.tasks.find(item => item.title === nextStep && isTaskOpen(item));
               if (!task) {
                 task = {
                   id: uid("t"), title: nextStep, due: due || project.deadline,

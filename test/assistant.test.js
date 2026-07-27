@@ -18,12 +18,19 @@ test("sanitizeProjects keeps only the state the assistant needs", () => {
       due: "2026-08-01",
       status: "todo",
       comments: [{ text: "GPU queue" }]
+    }, {
+      id: "t2",
+      title: "Abandoned direction",
+      due: "2026-08-02",
+      status: "closed",
+      comments: [{ text: "No longer relevant" }]
     }]
   }]);
 
   assert.equal(projects[0].name, "Bubble Paper");
   assert.equal(projects[0].priority, "medium");
   assert.equal(projects[0].tasks[0].latestComment, "GPU queue");
+  assert.equal(projects[0].tasks[1].status, "closed");
   assert.equal("secretExtra" in projects[0], false);
 });
 
@@ -68,4 +75,17 @@ test("buildAssistantPrompt serializes the message and project state", () => {
   assert.equal(prompt.today, "2026-07-26");
   assert.equal(prompt.userMessage, "今天做什么？");
   assert.equal(prompt.projectState[0].name, "Bubble Paper");
+});
+
+test("normalizeOperations accepts incomplete-but-ended confirmation", () => {
+  const operations = normalizeOperations([{
+    type: "open_close_task",
+    projectId: "p1",
+    taskId: "t1"
+  }]);
+
+  assert.equal(operations.length, 1);
+  assert.equal(operations[0].type, "open_close_task");
+  assert.equal(operations[0].projectId, "p1");
+  assert.equal(operations[0].taskId, "t1");
 });
