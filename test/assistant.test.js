@@ -69,4 +69,3 @@ test("buildAssistantPrompt serializes the message and project state", () => {
   assert.equal(prompt.userMessage, "今天做什么？");
   assert.equal(prompt.projectState[0].name, "Bubble Paper");
 });
-
