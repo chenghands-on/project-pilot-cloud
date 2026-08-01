@@ -48,8 +48,10 @@
     .app-shell {
       min-height: 100vh;
       display: grid;
-      grid-template-columns: 236px minmax(520px, 1fr) 360px;
+      grid-template-columns: 236px minmax(520px, 1fr);
     }
+
+    body.ai-enabled .app-shell { grid-template-columns: 236px minmax(520px, 1fr) 360px; }
 
     .sidebar {
       position: relative;
@@ -252,7 +254,8 @@
     .button.small { min-height: 32px; padding: 6px 10px; border-radius: 9px; font-size: 11px; }
     .button.danger { color: #a6362b; border-color: #f1c8c3; background: #fff8f7; }
 
-    .assistant-toggle { display: none; }
+    .assistant-toggle, .ai-enable { display: none; }
+    body.ai-available:not(.ai-enabled) .ai-enable { display: inline-flex; }
 
     .hero {
       position: relative;
@@ -671,9 +674,10 @@
       border-left: 1px solid var(--line);
       background: rgba(255, 255, 255, 0.86);
       backdrop-filter: blur(18px);
-      display: grid;
+      display: none;
       grid-template-rows: auto minmax(0, 1fr) auto;
     }
+    body.ai-enabled .assistant-panel { display: grid; }
 
     .assistant-head {
       min-height: 80px;
@@ -833,6 +837,60 @@
     .field input:focus, .field textarea:focus, .field select:focus { border-color: var(--violet); box-shadow: 0 0 0 3px rgba(118,88,215,.1); }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
 
+    .backup-options { display: grid; gap: 12px; }
+    .backup-option {
+      padding: 17px;
+      border: 1px solid #e2e7e2;
+      border-radius: 15px;
+      background: #fafbf9;
+    }
+    .backup-option-head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 14px; }
+    .backup-step {
+      flex: 0 0 auto;
+      width: 27px;
+      height: 27px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      color: var(--violet);
+      background: #eeeafb;
+      font-size: 11px;
+      font-weight: 900;
+    }
+    .backup-option h3 { margin: 1px 0 4px; font-size: 13px; }
+    .backup-option p { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.55; }
+    .backup-option .button { width: 100%; justify-content: center; }
+    .backup-note {
+      margin: 13px 1px 0;
+      padding: 11px 12px;
+      border-radius: 11px;
+      color: #655622;
+      background: #fff8df;
+      font-size: 9px;
+      line-height: 1.55;
+    }
+    .backup-error {
+      margin: 0;
+      padding: 11px 12px;
+      border: 1px solid #f1c8c3;
+      border-radius: 11px;
+      color: #96392f;
+      background: #fff7f6;
+      font-size: 10px;
+      line-height: 1.55;
+    }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
     .toast-stack { position: fixed; z-index: 30; right: 20px; bottom: 20px; display: grid; gap: 8px; pointer-events: none; }
     .toast {
       min-width: 230px;
@@ -847,19 +905,21 @@
     @keyframes toast-in { from { transform: translateY(7px); opacity: 0; } }
 
     @media (max-width: 1180px) {
-      .app-shell { grid-template-columns: 210px minmax(480px, 1fr) 330px; }
+      .app-shell { grid-template-columns: 210px minmax(480px, 1fr); }
+      body.ai-enabled .app-shell { grid-template-columns: 210px minmax(480px, 1fr) 330px; }
       .main-inner { padding-left: 25px; padding-right: 25px; }
     }
 
     @media (max-width: 960px) {
       .app-shell { grid-template-columns: 78px minmax(0, 1fr); }
+      body.ai-enabled .app-shell { grid-template-columns: 78px minmax(0, 1fr); }
       .sidebar { padding-left: 12px; padding-right: 12px; }
       .brand { justify-content: center; padding-left: 0; padding-right: 0; }
       .brand-copy, .nav-label, .nav-text, .nav-count, .sidebar-projects, .storage-note span:last-child { display: none; }
       .nav-button { justify-content: center; padding: 10px; }
       .nav-icon { width: 32px; height: 32px; }
       .storage-note { justify-content: center; }
-      .assistant-toggle { display: inline-flex; }
+      body.ai-enabled .assistant-toggle { display: inline-flex; }
       .assistant-panel {
         position: fixed;
         top: 0;
@@ -952,9 +1012,13 @@
       </div>
 
       <div class="sidebar-footer">
+        <button class="mini-project" id="quickBackupButton" style="margin-bottom:5px">
+          <span class="nav-icon" style="width:25px;height:25px">备</span>
+          <span class="mini-project-name">一键备份</span>
+        </button>
         <button class="mini-project" id="dataButton" style="margin-bottom:9px">
           <span class="nav-icon" style="width:25px;height:25px">存</span>
-          <span class="mini-project-name">备份与恢复</span>
+          <span class="mini-project-name">备份设置与恢复</span>
         </button>
         <div class="storage-note">
           <span class="storage-dot"></span>
@@ -972,6 +1036,7 @@
           </div>
           <div class="top-actions">
             <button class="button assistant-toggle" id="assistantToggle" aria-label="打开项目助手">对话</button>
+            <button class="button ai-enable" id="enableAiButton" type="button">启用 AI</button>
             <button class="button primary" id="newProjectButton">
               <span class="button-plus">+</span>
               <span class="button-label">新建项目</span>
@@ -982,13 +1047,13 @@
       </div>
     </main>
 
-    <aside class="assistant-panel" id="assistantPanel" aria-label="Project Copilot">
+    <aside class="assistant-panel" id="assistantPanel" aria-label="Project Copilot" aria-hidden="true">
       <header class="assistant-head">
         <div class="assistant-identity">
           <div class="assistant-avatar">AI</div>
           <div>
             <strong>Project Copilot</strong>
-            <small id="aiStatus" title="对话时，当前项目摘要会发送给 Google Cloud Vertex AI">检查 Google Cloud 连接…</small>
+            <small id="aiStatus" title="只有主动发送消息时，项目摘要才会发送给所选 AI provider">检查本机 AI 配置…</small>
           </div>
         </div>
         <button class="icon-button close-assistant" id="closeAssistant" aria-label="关闭项目助手">×</button>
@@ -1002,10 +1067,10 @@
         </div>
         <div class="composer-wrap">
           <div class="composer">
-            <textarea id="assistantInput" rows="1" aria-label="告诉助手项目进展" placeholder="例如：AI information paradox 已收到反馈，下一步修改模型，周五前完成"></textarea>
+            <textarea id="assistantInput" rows="1" aria-label="告诉助手项目进展" placeholder="例如：论文项目已收到反馈，下一步修改模型，周五前完成"></textarea>
             <button class="send-button" id="sendButton" aria-label="发送">↑</button>
           </div>
-          <div class="composer-hint">Gemini on Google Cloud · 不在浏览器保存 API key</div>
+          <div class="composer-hint" id="composerHint">仅在你发送时，经本机 Node 服务把项目摘要交给 AI provider</div>
         </div>
       </div>
     </aside>
@@ -1026,12 +1091,35 @@
 
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
-  <script>
+  <script type="module">
+    import {
+      BACKUP_FILE_NAME,
+      clearBackupDirectoryHandle,
+      chooseBackupDirectory,
+      loadBackupDirectoryHandle,
+      readBackupFromDirectory,
+      supportsDirectoryBackups,
+      writeBackupToDirectory
+    } from "./backup-store.js";
+    import {
+      MAX_BACKUP_BYTES,
+      STORAGE_KEY,
+      closeTask,
+      completeTask,
+      createEmptyState,
+      followUpTask,
+      isTaskOpen,
+      normalizeState,
+      parseBackup,
+      reopenTask,
+      serializeBackup
+    } from "./state.js";
+
     (() => {
-      const STORAGE_KEY = "project-pilot-research-v2";
       const colors = ["#7658d7", "#e76f51", "#269a82", "#3976cf", "#b37825", "#a4519d"];
       const statusLabels = { active: "进行中", paused: "暂停", completed: "已完成" };
       const priorityWeights = { high: 3, medium: 2, low: 1 };
+      const BACKUP_SETUP_DISMISSED_KEY = "project-pilot-backup-setup-dismissed-v1";
 
       const qs = (selector, scope = document) => scope.querySelector(selector);
       const qsa = (selector, scope = document) => [...scope.querySelectorAll(selector)];
@@ -1048,312 +1136,36 @@
       };
       const startOfDay = (date = new Date()) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
 
-      function demoState() {
-        return {
-          view: "today",
-          projectFilter: "active",
-          selectedProjectId: null,
-          projects: [
-            {
-              id: uid("p"),
-              name: "ICML diffusion sobolev regularization",
-              description: "研究方向：Generative Model",
-              goal: "完成论文正式版本的整理与提交。",
-              status: "active",
-              priority: "high",
-              deadline: "2026-05-28",
-              startDate: "2025-06-25",
-              area: "Generative Model",
-              progress: null,
-              color: "#7658d7",
-              nextStep: "upload the formal version",
-              lastUpdated: "2026-05-27T12:00:00",
-              tasks: [
-                {
-                  id: uid("t"),
-                  title: "upload the formal version",
-                  due: "2026-05-28",
-                  status: "todo",
-                  priority: "high",
-                  notes: ""
-                }
-              ],
-              updates: [
-                {
-                  id: uid("u"),
-                  text: "5/27 修改了我的部分（调整颜色，以及一些小地方和所有要填的地方。）等老师改 notation。",
-                  at: "2026-05-27T12:00:00"
-                }
-              ]
-            },
-            {
-              id: uid("p"),
-              name: "AI information paradox",
-              description: "研究方向：AI Impact & Finance",
-              goal: "",
-              status: "active",
-              priority: "high",
-              deadline: "2026-06-01",
-              startDate: "2026-01-28",
-              area: "AI Impact & Finance",
-              progress: null,
-              color: "#e76f51",
-              nextStep: "check what professor did",
-              lastUpdated: "2026-05-27T12:00:00",
-              tasks: [
-                {
-                  id: uid("t"),
-                  title: "check what professor did",
-                  due: "2026-06-01",
-                  status: "todo",
-                  priority: "high",
-                  notes: ""
-                }
-              ],
-              updates: [
-                {
-                  id: uid("u"),
-                  text: "Wait Professor to see what I wrote.",
-                  at: "2026-05-27T12:00:00"
-                }
-              ]
-            },
-            {
-              id: uid("p"),
-              name: "Diffusion model for combinarioal opt",
-              description: "研究方向：Generative Model",
-              goal: "",
-              status: "active",
-              priority: "high",
-              deadline: "2026-05-28",
-              startDate: "2026-04-10",
-              area: "Generative Model",
-              progress: null,
-              color: "#269a82",
-              nextStep: "send Tim another email",
-              lastUpdated: "2026-05-27T12:00:00",
-              tasks: [
-                {
-                  id: uid("t"),
-                  title: "send Tim another email",
-                  due: "2026-05-28",
-                  status: "todo",
-                  priority: "high",
-                  notes: ""
-                }
-              ],
-              updates: [
-                {
-                  id: uid("u"),
-                  text: "wait Tim to give me the link",
-                  at: "2026-05-27T12:00:00"
-                }
-              ]
-            },
-            {
-              id: uid("p"),
-              name: "Explicit Performative market making",
-              description: "研究方向：AI Impact & Finance",
-              goal: "",
-              status: "active",
-              priority: "high",
-              deadline: "2026-06-08",
-              startDate: "2026-05-15",
-              area: "AI Impact & Finance",
-              progress: null,
-              color: "#3976cf",
-              nextStep: "把 mean-field performative prediction 想成是 1 step 的 MFG，然后思考 numerically 这个问题是不是已经被解决",
-              lastUpdated: "2026-05-31T12:00:00",
-              tasks: [
-                {
-                  id: uid("t"),
-                  title: "把 mean-field performative prediction 想成是 1 step 的 MFG，然后思考 numerically 这个问题是不是已经被解决",
-                  due: "2026-06-08",
-                  status: "todo",
-                  priority: "high",
-                  notes: ""
-                },
-                {
-                  id: uid("t"),
-                  title: "Think the value of giving S_t a specific dynamics; check the performative multiplayer paper",
-                  due: "2026-05-31",
-                  status: "done",
-                  priority: "medium",
-                  notes: ""
-                },
-                {
-                  id: uid("t"),
-                  title: "read the exact computational method of several algorithms",
-                  due: "2026-05-31",
-                  status: "done",
-                  priority: "medium",
-                  notes: ""
-                },
-                {
-                  id: uid("t"),
-                  title: "read the paper sent by Renyuan",
-                  due: "2026-05-26",
-                  status: "done",
-                  priority: "medium",
-                  notes: "The paper's price is endogenously decided, while our paper has a pushback force. It also studies friction cost and holding cost."
-                }
-              ],
-              updates: [
-                {
-                  id: uid("u"),
-                  text: "Read the multiplayer paper and formed an idea: model the mean-field game as the limit and calculate the stable point.",
-                  at: "2026-05-31T12:00:00"
-                },
-                {
-                  id: uid("u"),
-                  text: "Read the paper sent by Renyuan. Its price is endogenously decided, while our paper has a pushback force; the resulting conclusions differ.",
-                  at: "2026-05-26T12:00:00"
-                }
-              ]
-            },
-            {
-              id: uid("p"),
-              name: "Equilibrium Simulation",
-              description: "研究方向：AI Impact & Finance",
-              goal: "",
-              status: "active",
-              priority: "medium",
-              deadline: "",
-              startDate: "2026-05-22",
-              area: "AI Impact & Finance",
-              progress: null,
-              color: "#b37825",
-              nextStep: "",
-              lastUpdated: "2026-06-09T12:00:00",
-              tasks: [
-                {
-                  id: uid("t"),
-                  title: "economy of mind",
-                  due: "2026-06-09",
-                  status: "done",
-                  priority: "medium",
-                  notes: "整体像遗传算法。关键问题是 attribution 在什么 setting 下非常重要。"
-                },
-                {
-                  id: uid("t"),
-                  title: "multi-agent reinforcement learning against simulated environments",
-                  due: "2026-06-08",
-                  status: "done",
-                  priority: "medium",
-                  notes: "现有 agent 似乎过于简单，不适合在 LLM era 直接复制。"
-                },
-                {
-                  id: uid("t"),
-                  title: "Exploration: read all things related to Dexter",
-                  due: "2026-05-29",
-                  status: "done",
-                  priority: "medium",
-                  notes: ""
-                }
-              ],
-              updates: [
-                {
-                  id: uid("u"),
-                  text: "这种 simulation 问题似乎很考验 prompt 的 variety。如何确保我们充分激发 LLM 的能力来研究它的 behavior？",
-                  at: "2026-05-28T12:00:00"
-                },
-                {
-                  id: uid("u"),
-                  text: "5/27：Dexter 是 financial Claude Code，但需要昂贵的金融数据 API。NVIDIA 偏向 alpha discovery，而 Dexter 更像 analyst。",
-                  at: "2026-05-27T12:00:00"
-                }
-              ]
-            }
-          ],
-          inbox: [],
-          messages: [
-            {
-              id: uid("m"),
-              role: "assistant",
-              text: "已从 Research Hub 导入 5 个研究项目、10 条 Next Step 和现有进展记录。\n\n目前有 4 条未完成任务已超过原 DDL；Equilibrium Simulation 还需要定义新的 Next Step。你可以直接告诉我最新进展，我会继续整理。",
-              at: new Date().toISOString()
-            }
-          ]
-        };
-      }
-
       function loadState() {
         try {
-          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-          if (saved && Array.isArray(saved.projects)) {
-            saved.view ||= "today";
-            saved.projectFilter ||= "active";
-            saved.inbox ||= [];
-            saved.messages ||= [];
-            return saved;
-          }
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) return normalizeState(JSON.parse(saved));
         } catch (error) {
           console.warn("Unable to load saved state", error);
         }
-        return demoState();
+        return createEmptyState();
       }
 
       let state = loadState();
-      let serverStorageReady = false;
-      let serverSaveTimer = null;
-      let serverSaveQueue = Promise.resolve();
-
-      function normalizeState(saved) {
-        if (!saved || !Array.isArray(saved.projects)) return null;
-        saved.view ||= "today";
-        saved.projectFilter ||= "active";
-        saved.inbox ||= [];
-        saved.messages ||= [];
-        return saved;
-      }
+      let backupDirectoryHandle = null;
+      let backupDirectoryError = "";
+      const directoryBackupSupported = supportsDirectoryBackups(window);
 
       function setStorageStatus(message) {
         const element = qs("#storageStatus");
         if (element) element.textContent = message;
       }
 
-      async function loadServerState() {
-        try {
-          const response = await fetch("/api/state", {
-            credentials: "same-origin",
-            headers: { Accept: "application/json" }
-          });
-          if (response.status === 404) return null;
-          if (!response.ok) throw new Error(`state load failed (${response.status})`);
-          const result = await response.json();
-          return normalizeState(result.state);
-        } catch (error) {
-          console.warn("Unable to load server state", error);
-          setStorageStatus("服务器备份暂不可用 · 浏览器仍会保存");
-          return null;
-        }
-      }
-
       function saveState() {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        if (!serverStorageReady) return;
-
-        setStorageStatus("正在保存…");
-        clearTimeout(serverSaveTimer);
-        serverSaveTimer = setTimeout(() => {
-          const snapshot = JSON.stringify(state);
-          serverSaveQueue = serverSaveQueue
-            .catch(() => {})
-            .then(async () => {
-              const response = await fetch("/api/state", {
-                method: "PUT",
-                credentials: "same-origin",
-                headers: { "Content-Type": "application/json", Accept: "application/json" },
-                body: snapshot
-              });
-              if (!response.ok) throw new Error(`state save failed (${response.status})`);
-              setStorageStatus("已自动保存到 Cloud Shell");
-            })
-            .catch(error => {
-              console.warn("Unable to save server state", error);
-              setStorageStatus("服务器保存失败 · 浏览器已保存");
-            });
-        }, 350);
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          setStorageStatus("已自动保存 · 仅存于此浏览器");
+          return true;
+        } catch (error) {
+          console.error("Unable to save browser state", error);
+          setStorageStatus("浏览器保存失败 · 请立即导出备份");
+          return false;
+        }
       }
 
       function allTasks(includeDone = true) {
@@ -1362,10 +1174,6 @@
             .filter(task => includeDone || isTaskOpen(task))
             .map(task => ({ ...task, projectId: project.id, projectName: project.name, projectColor: project.color }))
         );
-      }
-
-      function isTaskOpen(task) {
-        return task?.status !== "done" && task?.status !== "closed";
       }
 
       function taskStatusClass(task) {
@@ -1844,19 +1652,7 @@
           openCompletionModal(projectId, taskId);
           return;
         }
-        const previousStatus = task.status;
-        task.status = "todo";
-        delete task.closedAt;
-        project.lastUpdated = new Date().toISOString();
-        project.nextStep ||= task.title;
-        if (previousStatus === "done") {
-          project.progress = Math.max(0, (project.progress || 0) - 5);
-        }
-        project.updates.unshift({
-          id: uid("u"),
-          text: `重新打开待办：${task.title}`,
-          at: new Date().toISOString()
-        });
+        reopenTask(state, projectId, taskId);
         renderAll();
         toast("已恢复为待办");
       }
@@ -1882,10 +1678,18 @@
         openCompletionModal(projectId, task.id);
       }
 
-      function openModal({ title, subtitle, fields, submitLabel = "保存", onSubmit }) {
+      function openModalShell(title, subtitle) {
         qs("#modalTitle").textContent = title;
         qs("#modalSubtitle").textContent = subtitle;
         const form = qs("#modalForm");
+        form.onsubmit = null;
+        qs("#modalBackdrop").classList.add("open");
+        document.body.style.overflow = "hidden";
+        return form;
+      }
+
+      function openModal({ title, subtitle, fields, submitLabel = "保存", onSubmit }) {
+        const form = openModalShell(title, subtitle);
         form.innerHTML = `
           <div class="form-grid">
             ${fields.map(field => {
@@ -1896,6 +1700,8 @@
                 control = `<textarea ${common} placeholder="${escapeHtml(field.placeholder || "")}">${value}</textarea>`;
               } else if (field.type === "select") {
                 control = `<select ${common}>${field.options.map(([key, label]) => `<option value="${key}" ${field.value === key ? "selected" : ""}>${label}</option>`).join("")}</select>`;
+              } else if (field.type === "file") {
+                control = `<input type="file" ${common} accept="${escapeHtml(field.accept || ".json,application/json")}" />`;
               } else {
                 control = `<input type="${field.type || "text"}" ${common} value="${value}" placeholder="${escapeHtml(field.placeholder || "")}" />`;
               }
@@ -1907,12 +1713,20 @@
             <button type="submit" class="button primary">${submitLabel}</button>
           </div>
         `;
-        qs("#modalBackdrop").classList.add("open");
-        document.body.style.overflow = "hidden";
-        form.onsubmit = event => {
+        form.onsubmit = async event => {
           event.preventDefault();
           const values = Object.fromEntries(new FormData(form).entries());
-          const result = onSubmit(values);
+          const submit = qs('button[type="submit"]', form);
+          submit.disabled = true;
+          let result = false;
+          try {
+            result = await onSubmit(values);
+          } catch (error) {
+            console.error("Unable to submit form", error);
+            toast(error?.message || "保存失败，请重试");
+          } finally {
+            submit.disabled = false;
+          }
           if (result !== false) closeModal();
         };
         qs("[data-cancel]", form).addEventListener("click", closeModal);
@@ -2005,38 +1819,12 @@
           ],
           submitLabel: "确认完成",
           onSubmit: values => {
-            const now = new Date().toISOString();
-            const comment = values.comment.trim();
-            const nextTitle = values.nextTitle.trim();
-
-            task.status = "done";
-            task.comments ||= [];
-            if (comment) {
-              task.comments.unshift({ id: uid("c"), text: comment, at: now, type: "completion" });
-            }
-
-            let nextTask = null;
-            if (nextTitle) {
-              nextTask = {
-                id: uid("t"),
-                title: nextTitle,
-                due: values.nextDue || isoDate(addDays(new Date(), 1)),
-                status: "todo",
-                priority: values.nextPriority || "medium",
-                comments: []
-              };
-              project.tasks.unshift(nextTask);
-              project.nextStep = nextTask.title;
-            } else if (project.nextStep === task.title) {
-              project.nextStep = project.tasks.find(isTaskOpen)?.title || "";
-            }
-
-            const updateParts = [`完成待办：${task.title}`];
-            if (comment) updateParts.push(`Comment：${comment}`);
-            if (nextTask) updateParts.push(`下一待办：${nextTask.title}（DDL：${formatDate(nextTask.due, true)}）`);
-            project.updates.unshift({ id: uid("u"), text: updateParts.join("\n"), at: now });
-            project.lastUpdated = now;
-            project.progress = Math.min(100, (Number(project.progress) || 0) + 5);
+            const { nextTask } = completeTask(state, projectId, taskId, {
+              comment: values.comment,
+              nextTitle: values.nextTitle,
+              nextDue: values.nextDue || isoDate(addDays(new Date(), 1)),
+              nextPriority: values.nextPriority
+            });
             renderAll();
             toast(nextTask ? "已完成，并创建下一待办" : "已完成待办");
           }
@@ -2083,32 +1871,17 @@
           ],
           submitLabel: "记录跟进并添加",
           onSubmit: values => {
-            const comment = values.comment.trim();
-            const nextTitle = values.nextTitle.trim();
-            if (!comment || !nextTitle || !values.nextDue) {
-              toast("未完成时必须填写 Comment、下一待办和 DDL");
+            try {
+              followUpTask(state, projectId, taskId, {
+                comment: values.comment,
+                nextTitle: values.nextTitle,
+                nextDue: values.nextDue,
+                nextPriority: values.nextPriority
+              });
+            } catch (error) {
+              toast(error.message);
               return false;
             }
-
-            const now = new Date().toISOString();
-            task.comments ||= [];
-            task.comments.unshift({ id: uid("c"), text: comment, at: now, type: "followup" });
-            const nextTask = {
-              id: uid("t"),
-              title: nextTitle,
-              due: values.nextDue,
-              status: "todo",
-              priority: values.nextPriority || "medium",
-              comments: []
-            };
-            project.tasks.unshift(nextTask);
-            project.nextStep = nextTask.title;
-            project.updates.unshift({
-              id: uid("u"),
-              text: `待办未完成：${task.title}\nComment：${comment}\n下一待办：${nextTask.title}（DDL：${formatDate(nextTask.due, true)}）`,
-              at: now
-            });
-            project.lastUpdated = now;
             renderAll();
             toast("已记录跟进；原待办保持未完成");
           }
@@ -2134,28 +1907,12 @@
           ],
           submitLabel: "确认结束",
           onSubmit: values => {
-            const reason = values.reason.trim();
-            if (!reason) {
-              toast("未完成但结束时必须填写原因");
+            try {
+              closeTask(state, projectId, taskId, { reason: values.reason });
+            } catch (error) {
+              toast(error.message);
               return false;
             }
-
-            const now = new Date().toISOString();
-            task.status = "closed";
-            task.closedAt = now;
-            task.comments ||= [];
-            task.comments.unshift({ id: uid("c"), text: reason, at: now, type: "closure" });
-
-            if (project.nextStep === task.title) {
-              project.nextStep = project.tasks.find(isTaskOpen)?.title || "";
-            }
-            project.updates ||= [];
-            project.updates.unshift({
-              id: uid("u"),
-              text: `待办未完成但结束：${task.title}\n原因：${reason}`,
-              at: now
-            });
-            project.lastUpdated = now;
             renderAll();
             toast("待办已结束并记录原因");
           }
@@ -2270,43 +2027,293 @@
       }
 
       function openDataModal() {
-        openModal({
-          title: "备份与恢复",
-          subtitle: "数据会自动保存到浏览器和 Cloud Shell；你也可以导出离线备份。",
-          fields: [
-            { name: "action", label: "选择操作", type: "select", full: true, value: "export", options: [["export", "导出全部数据（JSON）"], ["import", "从备份恢复数据"]] },
-            { name: "backup", label: "粘贴备份内容（仅恢复时需要）", type: "textarea", full: true, placeholder: "打开之前导出的 JSON 文件，复制全部内容并粘贴到这里" }
-          ],
-          submitLabel: "继续",
-          onSubmit: values => {
-            if (values.action === "export") {
-              const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-              const link = document.createElement("a");
-              link.href = URL.createObjectURL(blob);
-              link.download = `project-pilot-backup-${isoDate(new Date())}.json`;
-              link.click();
-              setTimeout(() => URL.revokeObjectURL(link.href), 500);
-              toast("备份已导出");
-              return;
+        const directoryName = backupDirectoryHandle?.name || "";
+        const errorSection = backupDirectoryError
+          ? `<p class="backup-error" role="alert">${escapeHtml(backupDirectoryError)}</p>`
+          : "";
+        const directorySection = directoryBackupSupported
+          ? backupDirectoryHandle
+            ? `
+              <section class="backup-option" aria-labelledby="directoryBackupTitle">
+                <div class="backup-option-head">
+                  <span class="backup-step">1</span>
+                  <div>
+                    <h3 id="directoryBackupTitle">已绑定：${escapeHtml(directoryName)}</h3>
+                    <p>一键备份会更新该文件夹中的 ${BACKUP_FILE_NAME}。</p>
+                  </div>
+                </div>
+                <button type="button" class="button primary" id="directoryBackupButton">一键备份到此文件夹</button>
+                <button type="button" class="button ghost" id="directoryRestoreButton" style="margin-top:8px">从此文件夹恢复</button>
+                <button type="button" class="text-button" id="changeDirectoryButton" style="width:100%;margin-top:7px">更换备份文件夹</button>
+                <button type="button" class="text-button" id="forgetDirectoryButton" style="width:100%;color:#96392f">忘记此位置</button>
+              </section>`
+            : `
+              <section class="backup-option" aria-labelledby="directorySetupTitle">
+                <div class="backup-option-head">
+                  <span class="backup-step">1</span>
+                  <div>
+                    <h3 id="directorySetupTitle">选择本地备份文件夹</h3>
+                    <p>只需选择一次；以后点击“一键备份”即可更新固定 JSON 文件。</p>
+                  </div>
+                </div>
+                <button type="button" class="button primary" id="chooseDirectoryButton">选择备份文件夹</button>
+              </section>`
+          : `
+              <section class="backup-option" aria-labelledby="directoryUnsupportedTitle">
+                <div class="backup-option-head">
+                  <span class="backup-step">!</span>
+                  <div>
+                    <h3 id="directoryUnsupportedTitle">当前浏览器不支持固定文件夹</h3>
+                    <p>仍可使用下方的 JSON 下载与文件恢复；Chrome 或 Edge 支持固定目录。</p>
+                  </div>
+                </div>
+              </section>`;
+        const form = openModalShell(
+          "本地 JSON 备份",
+          "备份只写入你选择的电脑文件夹，不会进入 Git 仓库或云端。"
+        );
+        form.innerHTML = `
+          <div class="backup-options">
+            ${directorySection}
+            ${errorSection}
+            <section class="backup-option" aria-labelledby="portableBackupTitle">
+              <div class="backup-option-head">
+                <span class="backup-step">2</span>
+                <div>
+                  <h3 id="portableBackupTitle">便携 JSON 备份</h3>
+                  <p>用于 Safari/Firefox、换电脑，或额外保存一份带时间戳的快照。</p>
+                </div>
+              </div>
+              <button type="button" class="button ghost" id="exportBackupButton">下载带时间戳的 JSON</button>
+              <button type="button" class="button ghost" id="restoreBackupButton" style="margin-top:8px">选择 JSON 文件并恢复</button>
+              <input class="visually-hidden" id="restoreBackupFile" type="file" accept=".json,application/json" />
+            </section>
+          </div>
+          <p class="backup-note">浏览器仍会自动保存每次编辑；外部 JSON 只在你点击“一键备份”或“下载”时更新。请选择 Git 仓库之外的私人文件夹。</p>
+          <div class="modal-actions">
+            <button type="button" class="button ghost" data-cancel>关闭</button>
+          </div>
+        `;
+
+        const fileInput = qs("#restoreBackupFile", form);
+        qs("#exportBackupButton", form).addEventListener("click", downloadBackup);
+        qs("#restoreBackupButton", form).addEventListener("click", () => fileInput.click());
+        qs("[data-cancel]", form).addEventListener("click", closeModal);
+        qs("#chooseDirectoryButton", form)?.addEventListener("click", connectBackupDirectory);
+        qs("#changeDirectoryButton", form)?.addEventListener("click", connectBackupDirectory);
+        qs("#forgetDirectoryButton", form)?.addEventListener("click", forgetBackupDirectory);
+        qs("#directoryBackupButton", form)?.addEventListener("click", () => backupToBoundDirectory({ closeAfter: true }));
+        qs("#directoryRestoreButton", form)?.addEventListener("click", restoreFromBoundDirectory);
+        fileInput.addEventListener("change", async () => {
+          const file = fileInput.files?.[0];
+          if (!file) return;
+          try {
+            if (file.size > MAX_BACKUP_BYTES) {
+              throw new Error("备份文件超过 10 MB 限制。");
             }
-            try {
-              const restored = JSON.parse(values.backup);
-              if (!restored || !Array.isArray(restored.projects)) throw new Error("invalid");
-              state = {
-                ...restored,
-                view: restored.view || "today",
-                projectFilter: restored.projectFilter || "active",
-                selectedProjectId: null,
-                inbox: restored.inbox || [],
-                messages: restored.messages || []
-              };
-              renderAll();
-              toast("数据已恢复");
-            } catch (error) {
-              toast("备份内容无效，请检查后重试");
-            }
+            await restoreSerializedBackup(await file.text(), file.name);
+          } catch (error) {
+            fileInput.value = "";
+            toast(error.message || "备份内容无效，请检查后重试");
           }
         });
+        setTimeout(() => qs("#exportBackupButton", form)?.focus(), 30);
+      }
+
+      function openBackupSetupModal() {
+        if (
+          !directoryBackupSupported
+          || backupDirectoryHandle
+          || qs("#modalBackdrop").classList.contains("open")
+        ) return;
+        const form = openModalShell(
+          "选择本地备份位置",
+          "首次设置后，一键备份会直接更新该文件夹中的 JSON 文件。"
+        );
+        form.innerHTML = `
+          <div class="backup-option">
+            <div class="backup-option-head">
+              <span class="backup-step">备</span>
+              <div>
+                <h3>把备份留在你自己的 Mac 上</h3>
+                <p>请选择仓库之外的私人文件夹。Project Pilot 只能访问你明确授权的这个文件夹。</p>
+              </div>
+            </div>
+            <button type="button" class="button primary" id="setupDirectoryButton">选择备份文件夹</button>
+            <p style="margin-top:10px">如果目录已有备份，会优先询问是否恢复；空目录才会创建首份备份。</p>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="button ghost" id="dismissBackupSetupButton">稍后设置</button>
+          </div>
+        `;
+        qs("#setupDirectoryButton", form).addEventListener("click", connectBackupDirectory);
+        qs("#dismissBackupSetupButton", form).addEventListener("click", () => {
+          markBackupSetupDismissed();
+          closeModal();
+        });
+        setTimeout(() => qs("#setupDirectoryButton", form)?.focus(), 30);
+      }
+
+      async function connectBackupDirectory() {
+        try {
+          const handle = await chooseBackupDirectory();
+          backupDirectoryHandle = handle;
+          backupDirectoryError = "";
+          markBackupSetupDismissed();
+
+          try {
+            const existing = await readBackupFromDirectory(handle);
+            if (existing.size > MAX_BACKUP_BYTES) {
+              throw new Error("目录中的备份超过 10 MB，未进行覆盖。");
+            }
+            const restored = await restoreSerializedBackup(
+              existing.text,
+              `${handle.name}/${existing.fileName}`
+            );
+            if (!restored) {
+              closeModal();
+              toast(`已绑定“${handle.name}”；原有 JSON 未被覆盖`);
+            }
+            return;
+          } catch (error) {
+            if (error?.code !== "BACKUP_NOT_FOUND") {
+              backupDirectoryError = describeBackupError(
+                error,
+                "已绑定文件夹，但无法读取其中的现有备份；文件未被覆盖"
+              );
+              toast(backupDirectoryError);
+              openDataModal();
+              return;
+            }
+          }
+
+          await backupToBoundDirectory({ closeAfter: true });
+        } catch (error) {
+          if (error?.name === "AbortError") return;
+          backupDirectoryError = describeBackupError(error, "无法设置本地备份文件夹");
+          toast(backupDirectoryError);
+          openDataModal();
+        }
+      }
+
+      async function forgetBackupDirectory() {
+        try {
+          await clearBackupDirectoryHandle();
+          backupDirectoryHandle = null;
+          backupDirectoryError = "";
+          try {
+            localStorage.removeItem(BACKUP_SETUP_DISMISSED_KEY);
+          } catch {
+            // The browser may block localStorage while still allowing this session to continue.
+          }
+          openDataModal();
+          toast("已忘记原备份位置；磁盘上的 JSON 文件没有被删除");
+        } catch (error) {
+          backupDirectoryError = describeBackupError(error, "无法清除旧的备份位置");
+          openDataModal();
+          toast(backupDirectoryError);
+        }
+      }
+
+      function markBackupSetupDismissed() {
+        try {
+          localStorage.setItem(BACKUP_SETUP_DISMISSED_KEY, "true");
+        } catch {
+          // Directory backup still works for this session when localStorage is unavailable.
+        }
+      }
+
+      async function backupToBoundDirectory({ closeAfter = false } = {}) {
+        if (!directoryBackupSupported) {
+          downloadBackup();
+          return false;
+        }
+        if (!backupDirectoryHandle) {
+          openDataModal();
+          return false;
+        }
+        try {
+          const now = new Date();
+          await writeBackupToDirectory(
+            backupDirectoryHandle,
+            serializeBackup(state, now.toISOString())
+          );
+          backupDirectoryError = "";
+          if (closeAfter) closeModal();
+          toast(`已更新 ${backupDirectoryHandle.name}/${BACKUP_FILE_NAME}`);
+          return true;
+        } catch (error) {
+          backupDirectoryError = describeBackupError(error, "一键备份失败，请重新选择备份文件夹");
+          toast(backupDirectoryError);
+          openDataModal();
+          return false;
+        }
+      }
+
+      async function restoreFromBoundDirectory() {
+        if (!backupDirectoryHandle) {
+          openDataModal();
+          return false;
+        }
+        try {
+          const backup = await readBackupFromDirectory(backupDirectoryHandle);
+          if (backup.size > MAX_BACKUP_BYTES) throw new Error("备份文件超过 10 MB 限制。");
+          return await restoreSerializedBackup(
+            backup.text,
+            `${backupDirectoryHandle.name}/${backup.fileName}`
+          );
+        } catch (error) {
+          backupDirectoryError = describeBackupError(error, "无法从绑定的文件夹恢复");
+          toast(backupDirectoryError);
+          openDataModal();
+          return false;
+        }
+      }
+
+      function describeBackupError(error, fallback) {
+        const message = error?.message || fallback;
+        const details = [error?.code, error?.cause?.name]
+          .filter(Boolean)
+          .join(" / ");
+        return details ? `${message}（${details}）` : message;
+      }
+
+      async function restoreSerializedBackup(serialized, sourceName) {
+        const restored = parseBackup(serialized);
+        const taskCount = restored.projects.reduce((count, project) => count + project.tasks.length, 0);
+        const confirmed = window.confirm(
+          `将从“${sourceName}”恢复 ${restored.projects.length} 个项目和 ${taskCount} 个待办。\n\n这会替换当前浏览器中的全部 Project Pilot 数据，是否继续？`
+        );
+        if (!confirmed) return false;
+
+        const previousState = state;
+        state = restored;
+        state.selectedProjectId = null;
+        if (!saveState()) {
+          state = previousState;
+          throw new Error("浏览器无法保存恢复的数据；原工作区未被替换，JSON 文件仍然安全。");
+        }
+        renderAll();
+        closeModal();
+        toast(`已从 ${sourceName} 恢复数据`);
+        return true;
+      }
+
+      function downloadBackup() {
+        const now = new Date();
+        const time = [now.getHours(), now.getMinutes(), now.getSeconds()]
+          .map(value => String(value).padStart(2, "0"))
+          .join("");
+        const blob = new Blob([serializeBackup(state, now.toISOString())], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `project-pilot-backup-${isoDate(now)}-${time}.json`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 500);
+        toast("JSON 备份已下载；请将它保存在仓库之外");
       }
 
       function toast(message) {
@@ -2325,65 +2332,19 @@
         renderMessages();
       }
 
-      function parseDateFromText(text) {
-        const now = startOfDay();
-        if (/后天/.test(text)) return isoDate(addDays(now, 2));
-        if (/明天/.test(text)) return isoDate(addDays(now, 1));
-        if (/今天|今日/.test(text)) return isoDate(now);
-
-        const numeric = text.match(/(20\d{2})[-/.年](\d{1,2})[-/.月](\d{1,2})日?/);
-        if (numeric) return `${numeric[1]}-${String(numeric[2]).padStart(2, "0")}-${String(numeric[3]).padStart(2, "0")}`;
-
-        const monthDay = text.match(/(\d{1,2})月(\d{1,2})日?/);
-        if (monthDay) {
-          let year = now.getFullYear();
-          const candidate = new Date(year, Number(monthDay[1]) - 1, Number(monthDay[2]));
-          if (candidate < addDays(now, -1)) year += 1;
-          return `${year}-${String(monthDay[1]).padStart(2, "0")}-${String(monthDay[2]).padStart(2, "0")}`;
-        }
-
-        const week = text.match(/(?:周|星期)([一二三四五六日天])/);
-        if (week) {
-          const targetMap = { "日": 0, "天": 0, "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6 };
-          const target = targetMap[week[1]];
-          let delta = (target - now.getDay() + 7) % 7;
-          if (delta === 0) delta = 7;
-          return isoDate(addDays(now, delta));
-        }
-        return "";
-      }
-
-      function findMentionedProject(text) {
-        const lower = text.toLowerCase();
-        return state.projects
-          .slice()
-          .sort((a, b) => b.name.length - a.name.length)
-          .find(project => lower.includes(project.name.toLowerCase()));
-      }
-
-      function extractNextStep(text) {
-        const match = text.match(/(?:下一步|next\s*step)\s*(?:是|为|：|:)?\s*([^，。；;\n]+?)(?=\s*(?:截止|ddl|周[一二三四五六日天]|星期[一二三四五六日天]|今天|明天|后天|\d{1,2}月\d{1,2}日)|$)/i);
-        return match?.[1]?.trim() || "";
-      }
-
-      function assistantTodaySummary() {
-        const tasks = focusTasks().slice(0, 3);
-        const overdue = allTasks(false).filter(task => daysUntil(task.due) < 0);
-        if (!tasks.length) return "今天没有未完成待办。你可以休息一下，或为某个项目定义新的 Next Step。";
-        const lines = tasks.map((task, index) => `${index + 1}. ${task.title}（${task.projectName} · ${dueInfo(task.due).label}）`);
-        return `今天建议按这个顺序推进：\n\n${lines.join("\n")}\n\n${overdue.length ? `其中 ${overdue.length} 项已经逾期，建议先确认是否仍然有效。` : "目前没有逾期任务。"}`;
-      }
-
       let assistantBusy = false;
+      let aiAvailable = false;
+      let aiEnabled = false;
+      let aiProviderLabel = "AI provider";
 
       function setAssistantStatus(mode) {
         const status = qs("#aiStatus");
         if (!status) return;
         const labels = {
-          checking: "检查 Google Cloud 连接…",
-          cloud: "Gemini · Google Cloud",
-          local: "本地规则回退 · GCP 未连接",
-          error: "本地规则回退 · GCP 暂不可用"
+          checking: "检查本机 AI 配置…",
+          ready: `${aiProviderLabel} · 本机服务`,
+          unavailable: "AI 未启用",
+          error: `${aiProviderLabel} 暂不可用`
         };
         status.textContent = labels[mode] || labels.checking;
       }
@@ -2453,7 +2414,7 @@
                 priority: operation.priority || "medium",
                 comments: []
               }],
-              updates: [{ id: uid("u"), text: "通过 Google Cloud 助手创建项目。", at: now }]
+              updates: [{ id: uid("u"), text: "通过 Project Copilot 创建项目。", at: now }]
             };
             state.projects.unshift(project);
             changed = true;
@@ -2547,19 +2508,33 @@
 
       async function checkAssistantHealth() {
         setAssistantStatus("checking");
+        const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
+        if (window.location.protocol !== "http:" || !localHosts.has(window.location.hostname)) {
+          aiAvailable = false;
+          document.body.classList.remove("ai-available");
+          setAssistantStatus("unavailable");
+          return;
+        }
         try {
-          const response = await fetch("/api/health", { headers: { Accept: "application/json" } });
+          const response = await fetch("./api/health", { headers: { Accept: "application/json" } });
           if (!response.ok) throw new Error("health check failed");
           const health = await response.json();
-          setAssistantStatus(health.aiConfigured ? "cloud" : "local");
+          aiAvailable = health.aiAvailable === true;
+          aiProviderLabel = health.provider || "AI provider";
+          qs("#aiStatus").title = `只有主动发送消息时，项目摘要才会发送给 ${aiProviderLabel}`;
+          qs("#composerHint").textContent = `仅在你发送时，经本机 Node 服务把项目摘要交给 ${aiProviderLabel}`;
+          document.body.classList.toggle("ai-available", aiAvailable);
+          setAssistantStatus(aiAvailable ? "ready" : "unavailable");
         } catch (error) {
-          setAssistantStatus("local");
+          aiAvailable = false;
+          document.body.classList.remove("ai-available");
+          setAssistantStatus("unavailable");
         }
       }
 
       async function handleAssistantInput(rawText) {
         const text = rawText.trim();
-        if (!text || assistantBusy) return;
+        if (!text || assistantBusy || !aiEnabled) return;
 
         addMessage("user", text);
         qs("#assistantInput").value = "";
@@ -2569,7 +2544,7 @@
         qs("#sendButton").textContent = "…";
 
         try {
-          const response = await fetch("/api/assistant", {
+          const response = await fetch("./api/assistant", {
             method: "POST",
             credentials: "same-origin",
             headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -2586,129 +2561,15 @@
             ? "\n\n有一项更新无法唯一匹配，因此没有执行；请补充项目或待办名称。"
             : "";
           addMessage("assistant", (result.reply || "已处理。") + safetyNote);
-          setAssistantStatus("cloud");
+          setAssistantStatus("ready");
         } catch (error) {
           setAssistantStatus("error");
-          handleAssistantInputLocal(text);
+          addMessage("assistant", `${aiProviderLabel} 暂时不可用；没有执行任何项目更新。请稍后重试。`);
         } finally {
           assistantBusy = false;
           qs("#sendButton").disabled = false;
           qs("#sendButton").textContent = "↑";
         }
-      }
-
-      function handleAssistantInputLocal(text) {
-        setTimeout(() => {
-          if (/今天.*(做什么|安排|计划)|优先.*什么|next.*step/i.test(text)) {
-            addMessage("assistant", assistantTodaySummary());
-            return;
-          }
-
-          if (/逾期|过期/.test(text)) {
-            const overdue = allTasks(false).filter(task => daysUntil(task.due) < 0);
-            const reply = overdue.length
-              ? `目前有 ${overdue.length} 项逾期：\n\n${overdue.map(task => `• ${task.title}（${task.projectName} · ${dueInfo(task.due).label}）`).join("\n")}\n\n建议逐项决定：今天完成、重新安排，或取消。`
-              : "目前没有逾期任务，所有 DDL 都在计划内。";
-            addMessage("assistant", reply);
-            return;
-          }
-
-          if (/(未完成但结束|不做了|取消(?:这个|该)?待办|放弃(?:这个|该)?待办|结束(?:这个|该)?待办)/.test(text)) {
-            const matches = allTasks(false).filter(task =>
-              text.toLowerCase().includes(task.title.toLowerCase())
-              || task.title.toLowerCase().includes(
-                text
-                  .replace(/未完成但结束|不做了|取消(?:这个|该)?待办|放弃(?:这个|该)?待办|结束(?:这个|该)?待办/g, "")
-                  .replace(/[，。！!：:\s]/g, "")
-                  .toLowerCase()
-              )
-            );
-            if (matches.length === 1) {
-              openCloseTaskModal(matches[0].projectId, matches[0].id);
-              addMessage("assistant", `已找到「${matches[0].title}」。请在弹窗中填写原因并确认“未完成但结束”。`);
-            } else if (matches.length > 1) {
-              addMessage("assistant", `找到了多个可能的待办：\n\n${matches.map(task => `• ${task.title}（${task.projectName}）`).join("\n")}\n\n请带上项目名称再告诉我。`);
-            } else {
-              addMessage("assistant", "我没有唯一找到要结束的未完成待办。请同时写出项目名称和待办名称。");
-            }
-            return;
-          }
-
-          const createMatch = text.match(/(?:新建|新增|创建)(?:一个)?项目\s*[：:]?\s*([^，。,.\n]+?)(?=\s*(?:，|,|。|截止|ddl|下一步)|$)/i);
-          if (createMatch) {
-            const name = createMatch[1].trim();
-            const due = parseDateFromText(text) || isoDate(addDays(new Date(), 30));
-            const nextStep = extractNextStep(text);
-            if (!nextStep) {
-              addMessage("assistant", `好的，项目名称是「${name}」。还缺一个可执行的 Next Step，我已经打开创建表单供你补充。`);
-              openProjectModal({ name, deadline: due });
-            } else {
-              const project = {
-                id: uid("p"), name, description: "", goal: "", status: "active",
-                priority: "medium", deadline: due, progress: 0,
-                color: colors[state.projects.length % colors.length],
-                nextStep, lastUpdated: new Date().toISOString(),
-                tasks: [{ id: uid("t"), title: nextStep, due, status: "todo", priority: "medium" }],
-                updates: [{ id: uid("u"), text: "通过助手创建项目。", at: new Date().toISOString() }]
-              };
-              state.projects.unshift(project);
-              renderAll();
-              addMessage("assistant", `已创建「${name}」。\n\nNext Step：${nextStep}\nDDL：${formatDate(due, true)}`);
-            }
-            return;
-          }
-
-          if (/^(完成|搞定|做完)/.test(text)) {
-            const query = text.replace(/^(完成|搞定|做完)(了|一下)?\s*[：:]?\s*/, "").replace(/[。！!]/g, "").trim();
-            const matches = allTasks(false).filter(task =>
-              task.title.includes(query) || query.includes(task.title)
-            );
-            if (matches.length === 1) {
-              openCompletionModal(matches[0].projectId, matches[0].id);
-              addMessage("assistant", `已找到「${matches[0].title}」。请在弹出的完成窗口中确认，并可选择填写 Comment 或创建下一待办。`);
-            } else if (matches.length > 1) {
-              addMessage("assistant", `找到了多个相似待办：\n\n${matches.map(task => `• ${task.title}（${task.projectName}）`).join("\n")}\n\n请带上项目名称再告诉我。`);
-            } else {
-              addMessage("assistant", `我没有找到与「${query}」对应的未完成待办。你可以带上项目名称，或先把它添加为待办。`);
-            }
-            return;
-          }
-
-          const project = findMentionedProject(text);
-          if (project) {
-            const nextStep = extractNextStep(text);
-            const due = parseDateFromText(text);
-            project.updates.unshift({ id: uid("u"), text, at: new Date().toISOString() });
-            project.lastUpdated = new Date().toISOString();
-            let response = `已记录到「${project.name}」的进展时间线。`;
-
-            if (nextStep) {
-              project.nextStep = nextStep;
-              let task = project.tasks.find(item => item.title === nextStep && isTaskOpen(item));
-              if (!task) {
-                task = {
-                  id: uid("t"), title: nextStep, due: due || project.deadline,
-                  status: "todo", priority: project.priority || "medium"
-                };
-                project.tasks.unshift(task);
-              } else if (due) {
-                task.due = due;
-              }
-              response += `\n\nNext Step：${nextStep}`;
-              response += `\nDDL：${formatDate(task.due, true)}`;
-            } else {
-              response += `\n\n当前 Next Step 仍是：${project.nextStep || "尚未设置"}`;
-              response += "\n如果它已经变化，可以直接说“下一步……，周三前完成”。";
-            }
-            renderAll();
-            addMessage("assistant", response);
-            return;
-          }
-
-          state.inbox.unshift({ id: uid("i"), text, at: new Date().toISOString() });
-          renderAll();
-          addMessage("assistant", "我暂时无法判断这条内容属于哪个项目，所以先安全地放进了收集箱。下次带上项目名称，我就能自动归档并更新 Next Step。");
-        }, 260);
       }
 
       function autoResizeComposer() {
@@ -2719,6 +2580,7 @@
 
       qsa(".nav-button").forEach(button => button.addEventListener("click", () => switchView(button.dataset.view)));
       qs("#newProjectButton").addEventListener("click", () => openProjectModal());
+      qs("#quickBackupButton").addEventListener("click", () => backupToBoundDirectory());
       qs("#dataButton").addEventListener("click", openDataModal);
       qs("#modalClose").addEventListener("click", closeModal);
       qs("#modalBackdrop").addEventListener("click", event => {
@@ -2741,6 +2603,20 @@
         }
       }));
 
+      qs("#enableAiButton").addEventListener("click", () => {
+        if (!aiAvailable || aiEnabled) return;
+        const accepted = window.confirm(
+          `启用 AI 后，只有你主动发送消息时，当前项目摘要才会经本机 Node 服务发送给 ${aiProviderLabel}。是否继续？`
+        );
+        if (!accepted) return;
+        aiEnabled = true;
+        document.body.classList.add("ai-enabled");
+        qs("#assistantPanel").setAttribute("aria-hidden", "false");
+        if (!state.messages.length) {
+          addMessage("assistant", `${aiProviderLabel} 已为本次页面会话启用。项目数据仍保存在浏览器；只有发送消息时才会提交项目摘要。`);
+        }
+      });
+
       qs("#assistantToggle").addEventListener("click", () => {
         qs("#assistantPanel").classList.add("open");
         setTimeout(() => qs("#assistantInput").focus(), 220);
@@ -2752,7 +2628,7 @@
           closeModal();
           qs("#assistantPanel").classList.remove("open");
         }
-        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        if (aiEnabled && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
           event.preventDefault();
           qs("#assistantPanel").classList.add("open");
           qs("#assistantInput").focus();
@@ -2764,14 +2640,24 @@
       }).format(new Date());
 
       async function initialize() {
-        const serverState = await loadServerState();
-        if (serverState) {
-          state = serverState;
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        }
-        serverStorageReady = true;
         renderAll();
-        checkAssistantHealth();
+        if (directoryBackupSupported) {
+          try {
+            backupDirectoryHandle = await loadBackupDirectoryHandle();
+          } catch (error) {
+            console.warn("Unable to load the saved backup directory", error);
+          }
+          let setupDismissed = false;
+          try {
+            setupDismissed = localStorage.getItem(BACKUP_SETUP_DISMISSED_KEY) === "true";
+          } catch {
+            // The normal save status already reports unavailable browser storage.
+          }
+          if (!backupDirectoryHandle && !setupDismissed) {
+            setTimeout(openBackupSetupModal, 250);
+          }
+        }
+        await checkAssistantHealth();
       }
 
       initialize();

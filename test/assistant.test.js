@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  OPENROUTER_RESPONSE_SCHEMA,
   buildAssistantPrompt,
+  generateOpenRouterAssistantReply,
   normalizeOperations,
   sanitizeProjects
 } from "../lib/assistant.js";
@@ -88,4 +90,70 @@ test("normalizeOperations accepts incomplete-but-ended confirmation", () => {
   assert.equal(operations[0].type, "open_close_task");
   assert.equal(operations[0].projectId, "p1");
   assert.equal(operations[0].taskId, "t1");
+});
+
+test("OpenRouter requests stay server-side and require structured output", async () => {
+  let captured;
+  const result = await generateOpenRouterAssistantReply({
+    message: "What should I do?",
+    projects: [{ id: "p1", name: "Test project", tasks: [] }],
+    today: "2026-08-01",
+    apiKey: "test-openrouter-key",
+    model: "example/model",
+    siteUrl: "https://example.test/project-pilot",
+    appName: "Project Pilot Test",
+    fetchImpl: async (url, options) => {
+      captured = { url, options };
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return {
+            choices: [{
+              message: {
+                content: JSON.stringify({
+                  reply: "Start with the next step.",
+                  operations: []
+                })
+              }
+            }]
+          };
+        }
+      };
+    }
+  });
+
+  assert.deepEqual(result, { reply: "Start with the next step.", operations: [] });
+  assert.equal(captured.url, "https://openrouter.ai/api/v1/chat/completions");
+  assert.equal(captured.options.headers.Authorization, "Bearer test-openrouter-key");
+  assert.equal(captured.options.headers["HTTP-Referer"], "https://example.test/project-pilot");
+  assert.equal(captured.options.headers["X-OpenRouter-Title"], "Project Pilot Test");
+  const body = JSON.parse(captured.options.body);
+  assert.equal(body.model, "example/model");
+  assert.equal(body.response_format.type, "json_schema");
+  assert.equal(body.response_format.json_schema.strict, true);
+  assert.deepEqual(body.response_format.json_schema.schema, OPENROUTER_RESPONSE_SCHEMA);
+  assert.equal(body.provider.require_parameters, true);
+  assert.equal(JSON.parse(body.messages[1].content).projectState[0].name, "Test project");
+});
+
+test("OpenRouter errors expose status without echoing the API key", async () => {
+  await assert.rejects(() => generateOpenRouterAssistantReply({
+    message: "hello",
+    projects: [],
+    today: "2026-08-01",
+    apiKey: "test-openrouter-key",
+    fetchImpl: async () => ({
+      ok: false,
+      status: 401,
+      async json() {
+        return { error: { code: 401, message: "invalid key", metadata: { error_type: "authentication" } } };
+      }
+    })
+  }), error => (
+    error.code === "OPENROUTER_REQUEST_FAILED"
+    && error.status === 401
+    && error.providerErrorType === "authentication"
+    && !error.message.includes("test-openrouter-key")
+  ));
 });

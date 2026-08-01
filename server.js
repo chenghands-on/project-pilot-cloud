@@ -1,158 +1,192 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
+import { detectAiCapability } from "./lib/ai-capability.js";
 import { generateAssistantReply } from "./lib/assistant.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const app = express();
-const port = Number(process.env.PORT || 8080);
-const projectId = process.env.GOOGLE_CLOUD_PROJECT || process.env.GCLOUD_PROJECT || "";
-const location = process.env.GOOGLE_CLOUD_LOCATION || "global";
-const model = process.env.GOOGLE_GENAI_MODEL || "gemini-2.5-flash";
-const stateFile = process.env.PROJECT_PILOT_DATA_FILE
-  || path.join(os.homedir(), ".project-pilot", "state.json");
+const fileName = fileURLToPath(import.meta.url);
+const directory = path.dirname(fileName);
+const DEFAULT_HOST = "127.0.0.1";
+const DEFAULT_PORT = 8080;
 
-app.disable("x-powered-by");
-app.set("trust proxy", 1);
-app.use(express.json({ limit: "750kb", strict: true }));
-
-const requestBuckets = new Map();
-function allowAssistantRequest(ip) {
-  const now = Date.now();
-  const windowStart = now - 60_000;
-  const recent = (requestBuckets.get(ip) || []).filter(timestamp => timestamp > windowStart);
-  if (recent.length >= 30) {
-    requestBuckets.set(ip, recent);
-    return false;
-  }
-  recent.push(now);
-  requestBuckets.set(ip, recent);
-  if (requestBuckets.size > 2000) {
-    for (const [key, timestamps] of requestBuckets) {
-      if (!timestamps.some(timestamp => timestamp > windowStart)) requestBuckets.delete(key);
+function createRateLimiter({ limit = 30, windowMs = 60_000 } = {}) {
+  const buckets = new Map();
+  return ip => {
+    const now = Date.now();
+    const windowStart = now - windowMs;
+    const recent = (buckets.get(ip) || []).filter(timestamp => timestamp > windowStart);
+    if (recent.length >= limit) {
+      buckets.set(ip, recent);
+      return false;
     }
-  }
-  return true;
+    recent.push(now);
+    buckets.set(ip, recent);
+    if (buckets.size > 2_000) {
+      for (const [key, timestamps] of buckets) {
+        if (!timestamps.some(timestamp => timestamp > windowStart)) buckets.delete(key);
+      }
+    }
+    return true;
+  };
 }
 
-app.get("/api/health", (_request, response) => {
-  response.json({
-    ok: true,
-    aiConfigured: Boolean(projectId),
-    provider: "Google Cloud Vertex AI",
-    authMode: projectId ? "adc" : "unconfigured",
-    location,
-    model
+function isLoopbackOrigin(origin) {
+  if (!origin) return true;
+  try {
+    const url = new URL(origin);
+    return url.protocol === "http:"
+      && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function createApp({
+  aiCapability = {
+    available: false,
+    provider: null,
+    providerLabel: null,
+    authMode: "unavailable",
+    reason: "ai_unavailable",
+    model: null,
+    location: null,
+    projectId: "",
+    apiKey: ""
+  },
+  assistant = generateAssistantReply,
+  publicDirectory = path.join(directory, "public"),
+  rateLimiter = createRateLimiter()
+} = {}) {
+  const app = express();
+
+  app.disable("x-powered-by");
+  app.use(express.json({ limit: "750kb", strict: true, type: "application/json" }));
+  app.use("/api", (request, response, next) => {
+    if (!isLoopbackOrigin(request.get("origin"))) {
+      response.status(403).json({ error: "本地 AI 服务拒绝了非本机来源。" });
+      return;
+    }
+    response.setHeader("Cache-Control", "no-store");
+    next();
   });
-});
 
-app.get("/api/state", async (_request, response, next) => {
-  try {
-    const saved = JSON.parse(await readFile(stateFile, "utf8"));
-    if (!saved || !Array.isArray(saved.projects)) {
-      response.status(500).json({ error: "保存的数据格式无效。" });
-      return;
-    }
-    response.json({ state: saved });
-  } catch (error) {
-    if (error?.code === "ENOENT") {
-      response.status(404).json({ error: "尚无服务器备份。" });
-      return;
-    }
-    next(error);
-  }
-});
-
-app.put("/api/state", async (request, response, next) => {
-  try {
-    const candidate = request.body;
-    if (!candidate || !Array.isArray(candidate.projects)) {
-      response.status(400).json({ error: "项目数据格式无效。" });
-      return;
-    }
-
-    const serialized = JSON.stringify(candidate, null, 2);
-    if (Buffer.byteLength(serialized, "utf8") > 700_000) {
-      response.status(413).json({ error: "项目数据过大，无法保存。" });
-      return;
-    }
-
-    await mkdir(path.dirname(stateFile), { recursive: true });
-    const temporaryFile = `${stateFile}.${process.pid}.tmp`;
-    await writeFile(temporaryFile, serialized, { encoding: "utf8", mode: 0o600 });
-    await rename(temporaryFile, stateFile);
-    response.json({ ok: true, savedAt: new Date().toISOString() });
-  } catch (error) {
-    next(error);
-  }
-});
-
-app.post("/api/assistant", async (request, response) => {
-  if (!allowAssistantRequest(request.ip || "unknown")) {
-    response.status(429).json({ error: "请求过于频繁，请稍后再试。" });
-    return;
-  }
-
-  const message = typeof request.body?.message === "string" ? request.body.message.trim() : "";
-  const projects = request.body?.projects;
-  const suppliedToday = typeof request.body?.today === "string" ? request.body.today : "";
-  const today = /^\d{4}-\d{2}-\d{2}$/.test(suppliedToday)
-    ? suppliedToday
-    : new Date().toISOString().slice(0, 10);
-
-  if (!message || message.length > 8000 || !Array.isArray(projects)) {
-    response.status(400).json({ error: "消息或项目数据格式无效。" });
-    return;
-  }
-
-  try {
-    const result = await generateAssistantReply({
-      message,
-      projects,
-      today,
-      projectId,
-      location,
-      model
+  app.get("/api/health", (_request, response) => {
+    response.json({
+      ok: true,
+      aiAvailable: aiCapability.available === true,
+      provider: aiCapability.available ? aiCapability.providerLabel : null,
+      providerId: aiCapability.available ? aiCapability.provider : null,
+      authMode: aiCapability.available ? aiCapability.authMode : "unavailable",
+      reason: aiCapability.reason,
+      location: aiCapability.available ? aiCapability.location : null,
+      model: aiCapability.available ? aiCapability.model : null
     });
-    response.json(result);
-  } catch (error) {
-    if (error?.code === "GCP_NOT_CONFIGURED") {
-      response.status(503).json({ error: "Google Cloud AI 尚未配置。" });
+  });
+
+  app.post("/api/assistant", async (request, response) => {
+    if (!aiCapability.available) {
+      response.status(503).json({ error: "未检测到可用的本地 AI provider 配置。" });
       return;
     }
-    console.error("Assistant request failed", {
-      name: error?.name,
-      message: error?.message,
-      status: error?.status
+    if (!rateLimiter(request.ip || "unknown")) {
+      response.status(429).json({ error: "请求过于频繁，请稍后再试。" });
+      return;
+    }
+
+    const message = typeof request.body?.message === "string" ? request.body.message.trim() : "";
+    const projects = request.body?.projects;
+    const suppliedToday = typeof request.body?.today === "string" ? request.body.today : "";
+    const today = /^\d{4}-\d{2}-\d{2}$/.test(suppliedToday)
+      ? suppliedToday
+      : new Date().toISOString().slice(0, 10);
+
+    if (!message || message.length > 8_000 || !Array.isArray(projects)) {
+      response.status(400).json({ error: "消息或项目数据格式无效。" });
+      return;
+    }
+
+    try {
+      const assistantInput = {
+        message,
+        projects,
+        today,
+        provider: aiCapability.provider,
+        model: aiCapability.model
+      };
+      if (aiCapability.provider === "google") {
+        assistantInput.projectId = aiCapability.projectId;
+        assistantInput.location = aiCapability.location;
+      } else if (aiCapability.provider === "openrouter") {
+        assistantInput.apiKey = aiCapability.apiKey;
+        assistantInput.siteUrl = aiCapability.siteUrl;
+        assistantInput.appName = aiCapability.appName;
+      }
+      const result = await assistant(assistantInput);
+      response.json(result);
+    } catch (error) {
+      console.error("Assistant request failed", {
+        name: error?.name,
+        code: error?.code,
+        status: error?.status,
+        providerErrorType: error?.providerErrorType
+      });
+      response.status(502).json({ error: "AI provider 暂时不可用，请稍后重试。" });
+    }
+  });
+
+  app.use("/api", (_request, response) => {
+    response.status(404).json({ error: "API 不存在。" });
+  });
+
+  app.use(express.static(publicDirectory, {
+    extensions: ["html"],
+    maxAge: process.env.NODE_ENV === "production" ? "1h" : 0,
+    setHeaders(response, requestedPath) {
+      if (requestedPath.endsWith("index.html")) response.setHeader("Cache-Control", "no-store");
+    }
+  }));
+
+  app.use((_request, response) => {
+    response.sendFile(path.join(publicDirectory, "index.html"));
+  });
+
+  app.use((error, _request, response, _next) => {
+    if (error?.type === "entity.too.large") {
+      response.status(413).json({ error: "项目数据过大，无法处理。" });
+      return;
+    }
+    if (error instanceof SyntaxError && "body" in error) {
+      response.status(400).json({ error: "请求 JSON 无效。" });
+      return;
+    }
+    console.error("Unhandled request error", { name: error?.name });
+    response.status(500).json({ error: "服务器暂时无法处理请求。" });
+  });
+
+  return app;
+}
+
+export async function startServer({ env = process.env } = {}) {
+  const host = DEFAULT_HOST;
+  const port = Number(env.PORT || DEFAULT_PORT);
+  const aiCapability = await detectAiCapability({ env });
+  const app = createApp({ aiCapability });
+
+  return new Promise((resolve, reject) => {
+    const server = app.listen(port, host, () => {
+      console.log(`Project Pilot listening at http://${host}:${port}`);
+      console.log(aiCapability.available
+        ? `AI available through ${aiCapability.providerLabel} (${aiCapability.model}${aiCapability.location ? `, ${aiCapability.location}` : ""}).`
+        : `AI disabled (${aiCapability.reason}).`);
+      resolve(server);
     });
-    response.status(502).json({ error: "Google Cloud AI 暂时不可用，请稍后重试。" });
-  }
-});
+    server.once("error", reject);
+  });
+}
 
-app.use(express.static(path.join(__dirname, "public"), {
-  extensions: ["html"],
-  maxAge: process.env.NODE_ENV === "production" ? "1h" : 0,
-  setHeaders(response, filePath) {
-    if (filePath.endsWith("index.html")) response.setHeader("Cache-Control", "no-store");
-  }
-}));
-
-app.use((_request, response) => {
-  response.sendFile(path.join(__dirname, "public", "index.html"));
-});
-
-app.use((error, _request, response, _next) => {
-  if (error?.type === "entity.too.large") {
-    response.status(413).json({ error: "项目数据过大，无法处理。" });
-    return;
-  }
-  console.error("Unhandled request error", error);
-  response.status(500).json({ error: "服务器暂时无法处理请求。" });
-});
-
-app.listen(port, "0.0.0.0", () => {
-  console.log(`Project Pilot listening on port ${port}`);
-  console.log(`Project data file: ${stateFile}`);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileName) {
+  startServer().catch(error => {
+    console.error("Unable to start Project Pilot", { name: error?.name, message: error?.message });
+    process.exitCode = 1;
+  });
+}

@@ -1,122 +1,194 @@
-# Project Pilot Cloud
+# Project Pilot
 
-Project Pilot 是一个“对话 + 仪表盘”的研究项目助手。页面更新会自动保存到
-浏览器 `localStorage`，同时写入 Cloud Shell 持久化目录中的
-`~/.project-pilot/state.json`。对话时，当前项目摘要会通过服务端发送到
-Google Cloud Vertex AI；认证只使用 ADC。
+Project Pilot is a public, local-first project dashboard with optional AI. It manages projects, next steps, deadlines, progress notes, an inbox, and explicit task-closing workflows without requiring an account.
 
-## 待办交互
+## Two modes, one codebase
 
-- 勾选完成：打开确认窗口；Comment 和下一待办均可选。
-- 未完成/需要跟进：原待办保持未完成；Comment、下一待办及其 DDL 必填。
-- 未完成但结束：必须填写结束原因；任务不再计入未完成、逾期或 Next Step，
-  但原因会保留在 Comment 和项目时间线中。
-- 直接添加待办：创建并行的未完成待办，不关闭已有待办。
-- AI 识别“完成”“未完成跟进”或“未完成但结束”时只打开对应窗口，不会绕过
-  确认规则。
+| Mode | How to run | AI | Where project data lives |
+| --- | --- | --- | --- |
+| Public | [GitHub Pages](https://chenghands-on.github.io/project-pilot-cloud/) | None | The visitor's browser only |
+| Local | `./start-pilot.sh` | Optional Google Vertex AI or OpenRouter | The user's browser only |
 
-## 本地运行
+Both modes serve the same files from [`public/`](public/). The local Node server only adds loopback-only AI endpoints; it has no project-state persistence API. This prevents the public and private interfaces from drifting apart.
 
-要求 Node.js 20 或更高版本。
+## Privacy model
+
+- Projects, tasks, comments, timeline entries, inbox items, and chat history are saved to `localStorage` under the stable key `project-pilot-research-v2`.
+- Project data is not written to this Git repository, GitHub, or the local Node server.
+- The GitHub Pages build has no AI backend and sends no project data anywhere.
+- AI is off after every page load. It appears only when the loopback Node server detects a supported local provider configuration, and the user must explicitly enable it.
+- Only an AI message sends the current project summary and that message through the local server to the selected provider.
+- Google ADC, OpenRouter keys, service-account files, and other credentials must never be copied into `public/` or committed.
+
+`localStorage` is scoped to a browser profile and origin. For example, Chrome at `http://127.0.0.1:8080` and GitHub Pages have separate workspaces. Use JSON backup and restore to move data between them.
+
+## Public version (no AI)
+
+Use the hosted app without installing anything:
+
+<https://chenghands-on.github.io/project-pilot-cloud/>
+
+To run the same static build locally:
 
 ```bash
-npm install
-npm start
+npx serve public
 ```
 
-打开 `http://localhost:8080`。未配置 GCP 时，页面自动使用内置本地规则作为
-对话回退；仪表盘和所有待办交互仍可用。
+Do not open `public/index.html` directly with `file://`; browsers may block its ES modules.
 
-## Cloud Shell 日常启动
+## Local JSON backup and restore
 
-第一次下载代码后运行：
+All edits are automatically saved in the current browser. For a durable copy outside browser storage:
+
+1. On first launch, choose a private backup directory outside the Git repository.
+2. In desktop Chrome or Edge, **One-click backup** updates `project-pilot-backup.json` in that directory.
+3. If the selected directory already contains a backup, Project Pilot offers to restore it before writing anything. An empty browser can never silently overwrite an existing backup.
+4. **Backup settings and restore** can change or forget the directory, restore from the bound directory, download a timestamped JSON file, or import a JSON file.
+
+Directory handles are remembered in IndexedDB. If all browser site data is cleared, the external JSON file remains on disk: reopen Project Pilot, select the same directory, and confirm restore. Safari and Firefox retain the portable download/upload flow because persistent directory selection is not consistently available there.
+
+Backups are versioned, validated, limited to 10 MB, and include projects, tasks, comments, timeline entries, inbox items, and chat history. Legacy raw-state JSON exports remain importable.
+
+## Local AI version
+
+Requirements:
+
+- Node.js 20.6 or newer
+- `npm ci`
+- either Google Application Default Credentials (ADC) or a local OpenRouter API key
+
+Install dependencies once:
 
 ```bash
-cd ~/project-pilot-cloud
-bash start-pilot.sh
+npm ci
+cp .env.example .env.local
 ```
 
-看到 `Project Pilot listening on port 8080` 后，点击 Cloud Shell 工具栏中的
-**Web preview → Preview on port 8080**。以后每次启动仍然只需要执行同一条
-`bash start-pilot.sh` 命令。
-
-脚本会固定使用项目 `soe-mathoragent`、区域 `global` 和模型
-`gemini-2.5-flash`，并且只在缺少依赖时运行 `npm ci`。Cloud Shell 重启后，
-页面会从 `~/.project-pilot/state.json` 自动恢复数据。
-
-若要在本机测试 Vertex AI，请先使用 Google Cloud CLI 建立 ADC：
+`.env.local` is ignored by Git. Start the app with:
 
 ```bash
+./start-pilot.sh
+```
+
+Then open <http://127.0.0.1:8080>. The server listens only on the loopback interface.
+
+### Option A: Google Cloud Vertex AI with ADC
+
+Install the Google Cloud CLI, then run:
+
+```bash
+gcloud init
 gcloud auth application-default login
-gcloud config set project YOUR_PROJECT_ID
-export GOOGLE_CLOUD_PROJECT=YOUR_PROJECT_ID
-export GOOGLE_CLOUD_LOCATION=global
-export GOOGLE_GENAI_MODEL=gemini-2.5-flash
-npm start
 ```
 
-## 部署到 Cloud Run（推荐：IAP 登录保护）
+Configure `.env.local`:
 
-以下命令需要拥有相应权限的 GCP 账号。请替换大写占位符。
+```dotenv
+PROJECT_PILOT_AI_PROVIDER=google
+GOOGLE_CLOUD_PROJECT=your-project-id
+GOOGLE_CLOUD_LOCATION=global
+GOOGLE_GENAI_MODEL=gemini-2.5-flash
+```
+
+No Google API key is used. ADC remains in the Google Cloud CLI's local configuration directory, outside this repository.
+
+### Option B: OpenRouter
+
+Create an OpenRouter key and keep it only in `.env.local`:
+
+```dotenv
+PROJECT_PILOT_AI_PROVIDER=openrouter
+OPENROUTER_API_KEY=your-local-key
+OPENROUTER_MODEL=openai/gpt-oss-20b
+OPENROUTER_SITE_URL=
+OPENROUTER_APP_NAME=Project Pilot
+```
+
+OpenRouter requests use the server-side Chat Completions endpoint with structured JSON output. The key is never returned by `/api/health`, sent to the browser, or included in a backup. See the official [OpenRouter quickstart](https://openrouter.ai/docs/quickstart) and [structured outputs guide](https://openrouter.ai/docs/guides/features/structured-outputs).
+
+### Provider selection
+
+`PROJECT_PILOT_AI_PROVIDER` accepts:
+
+| Value | Behavior |
+| --- | --- |
+| `auto` | Prefer valid Google ADC; otherwise use OpenRouter when a key exists |
+| `google` | Require Google ADC and a Cloud project ID |
+| `openrouter` | Require `OPENROUTER_API_KEY` |
+| `off` | Disable AI even when credentials exist |
+
+AI remains opt-in in the browser regardless of this server setting.
+
+## Updating code without losing local memory
+
+The code and user data have separate lifecycles. Pulling a code update does not change browser `localStorage`, the external JSON backup, or the stable storage key.
+
+Recommended update flow:
 
 ```bash
-gcloud config set project YOUR_PROJECT_ID
-gcloud services enable run.googleapis.com aiplatform.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com iap.googleapis.com
-
-gcloud iam service-accounts create project-pilot-ai \
-  --display-name="Project Pilot Vertex AI"
-
-gcloud projects add-iam-policy-binding YOUR_PROJECT_ID \
-  --member="serviceAccount:project-pilot-ai@YOUR_PROJECT_ID.iam.gserviceaccount.com" \
-  --role="roles/aiplatform.user"
-
-gcloud run deploy project-pilot \
-  --source . \
-  --region=us-central1 \
-  --service-account="project-pilot-ai@YOUR_PROJECT_ID.iam.gserviceaccount.com" \
-  --set-env-vars="GOOGLE_CLOUD_PROJECT=YOUR_PROJECT_ID,GOOGLE_CLOUD_LOCATION=global,GOOGLE_GENAI_MODEL=gemini-2.5-flash" \
-  --no-allow-unauthenticated \
-  --iap
-
-PROJECT_NUMBER="$(gcloud projects describe YOUR_PROJECT_ID --format='value(projectNumber)')"
-gcloud run services add-iam-policy-binding project-pilot \
-  --region=us-central1 \
-  --member="serviceAccount:service-${PROJECT_NUMBER}@gcp-sa-iap.iam.gserviceaccount.com" \
-  --role="roles/run.invoker"
-
-gcloud iap web add-iam-policy-binding \
-  --member="user:YOUR_GOOGLE_EMAIL" \
-  --role="roles/iap.httpsResourceAccessor" \
-  --region=us-central1 \
-  --resource-type=cloud-run \
-  --service=project-pilot
+# 1. Click One-click backup in the existing app.
+# 2. Stop the local server, then update code.
+git pull
+npm ci
+./start-pilot.sh
 ```
 
-部署命令不设置 `GOOGLE_APPLICATION_CREDENTIALS`。Cloud Run 会使用分配给
-服务的用户管理服务账号，通过 Application Default Credentials 调用
-Vertex AI。IAP 会在浏览器访问应用时显示 Google 登录，并只允许已授权账号。
-如果 GCP 项目不属于 Google Cloud Organization，第一次启用 IAP 可能需要在
-Cloud Run 控制台完成一次 OAuth 配置。
+Continue using the same browser profile and `http://127.0.0.1:8080`. If the browser workspace is unavailable, restore `project-pilot-backup.json`. When changing between local mode and GitHub Pages, export/import JSON because the origins intentionally have separate browser storage.
 
-## 隐私边界
+Contributors should preserve [`public/state.js`](public/state.js) migration compatibility and the `project-pilot-research-v2` storage key. A future schema change should add an explicit migration instead of silently resetting data.
 
-当前版本会把示例 Research Hub 项目编译进前端，并把浏览器中的当前项目
-摘要发送给 Vertex AI 来理解对话。因此建议：
+## Task workflow
 
-1. GitHub 仓库使用 **Private**；
-2. Cloud Run 使用 **Require authentication**；
-3. 不要在前端或 GitHub 中提交 API key、服务账号 JSON 或 `.env`；
-4. 若要让多人或多设备共享数据，再增加登录与 Firestore，而不是公开
-   `localStorage` 版本。
+- **Complete:** opens a confirmation dialog; a comment and next task are optional.
+- **Follow up without completing:** keeps the original task open and requires a comment, next task, and deadline.
+- **End without completing:** requires a reason, marks the task `closed`, removes it from open/overdue/next-step calculations, and preserves the reason in comments and the timeline.
+- Completed and closed tasks can be reopened.
+- Adding a task directly creates a parallel open task without closing another one.
 
-## 配置
+## Configuration
 
-| 环境变量 | 默认值 | 用途 |
+| Environment variable | Default | Purpose |
 | --- | --- | --- |
-| `GOOGLE_CLOUD_PROJECT` | 无 | 使用 ADC 时的 GCP 项目 ID |
-| `GOOGLE_CLOUD_LOCATION` | `global` | Vertex AI 区域 |
-| `GOOGLE_GENAI_MODEL` | `gemini-2.5-flash` | Gemini 模型 |
-| `PROJECT_PILOT_DATA_FILE` | `~/.project-pilot/state.json` | 持久化数据文件，可选 |
-| `PORT` | `8080` | HTTP 端口 |
+| `PROJECT_PILOT_AI_PROVIDER` | `auto` | `auto`, `google`, `openrouter`, or `off` |
+| `GOOGLE_CLOUD_PROJECT` | ADC discovery | Vertex AI project ID |
+| `GOOGLE_CLOUD_LOCATION` | `global` | Vertex AI location |
+| `GOOGLE_GENAI_MODEL` | `gemini-2.5-flash` | Vertex AI model |
+| `OPENROUTER_API_KEY` | none | Local server-side OpenRouter credential |
+| `OPENROUTER_MODEL` | `openai/gpt-oss-20b` | OpenRouter model slug |
+| `OPENROUTER_SITE_URL` | none | Optional app-attribution URL |
+| `OPENROUTER_APP_NAME` | `Project Pilot` | Optional app-attribution title |
+| `PORT` | `8080` | Local HTTP port |
 
-健康检查：`GET /api/health`
+`GET /api/health` exposes only provider availability and non-secret metadata. `POST /api/assistant` accepts project context only when a local provider is available. There is intentionally no `/api/state` endpoint.
+
+## GitHub Pages deployment
+
+The workflow in [`.github/workflows/pages.yml`](.github/workflows/pages.yml) runs syntax checks and tests, then deploys only `public/`. Fork owners should select **Settings → Pages → Build and deployment → Source → GitHub Actions**.
+
+Because only `public/` is deployed, Node code, `.env.local`, ADC, and OpenRouter configuration are not part of the hosted site.
+
+## Development and tests
+
+```bash
+npm ci
+npm run check
+npm test
+npm run test:coverage
+```
+
+The suite covers state normalization, versioned backup round trips, directory-handle persistence, task transitions, provider detection, AI gating, OpenRouter request shaping, static deployment, and the absence of server-side project persistence.
+
+## Credential and personal-data safety
+
+`.gitignore` covers `.env*` (except `.env.example`), `.npmrc`, Google ADC filenames, service-account files, private keys, certificates, and Project Pilot backup JSON files. Before publishing, inspect staged content and run a credential scan:
+
+```bash
+git diff --cached
+git grep -nE 'GOOGLE_API_KEY|GEMINI_API_KEY|OPENROUTER_API_KEY|BEGIN .*PRIVATE KEY|private_key|client_secret'
+```
+
+If a real credential ever enters Git history, deleting the file is insufficient: revoke or rotate the credential and remove it from history.
+
+## License
+
+[MIT](LICENSE)

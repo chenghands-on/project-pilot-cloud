@@ -1,18 +1,23 @@
 {
-  "name": "project-pilot-cloud",
-  "version": "1.0.0",
+  "name": "project-pilot",
+  "version": "2.0.0",
+  "description": "A public, local-first project dashboard with optional AI assistance.",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=20.6"
   },
   "scripts": {
     "start": "node server.js",
+    "start:env": "node --env-file=.env.local server.js",
     "test": "node --test",
-    "check": "node --check server.js && node --check lib/assistant.js"
+    "test:coverage": "node --test --experimental-test-coverage",
+    "check": "node --check server.js && node --check lib/adc.js && node --check lib/ai-capability.js && node --check lib/assistant.js && node --check public/state.js && node --check public/backup-store.js"
   },
   "dependencies": {
     "@google/genai": "^2.13.0",
-    "express": "^5.2.1"
+    "express": "^5.2.1",
+    "google-auth-library": "^10.3.0"
   }
 }

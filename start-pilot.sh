@@ -3,20 +3,20 @@ set -euo pipefail
 
 cd "$(dirname "$0")"
 
-export GOOGLE_CLOUD_PROJECT="soe-mathoragent"
-export GOOGLE_CLOUD_LOCATION="global"
-export GOOGLE_GENAI_MODEL="gemini-2.5-flash"
 unset GOOGLE_API_KEY
-
-gcloud config set project "$GOOGLE_CLOUD_PROJECT" >/dev/null
+unset GEMINI_API_KEY
 
 if [[ ! -d node_modules ]]; then
   npm ci
 fi
 
 echo
-echo "Project Pilot is starting with Stanford ADC."
-echo "After it starts, choose Web preview → Preview on port 8080."
+echo "Project Pilot is starting at http://127.0.0.1:8080."
+echo "The public UI is always local-first; AI stays off until explicitly enabled."
 echo
+
+if [[ -f .env.local ]]; then
+  exec node --env-file=.env.local server.js
+fi
 
 exec npm start
