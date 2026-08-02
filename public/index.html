@@ -628,6 +628,11 @@
       font-size: 9px;
       font-weight: 850;
     }
+    .date-button {
+      width: auto;
+      padding: 0 8px;
+      white-space: nowrap;
+    }
     .task-comment {
       max-width: 520px;
       margin: 7px 0 0;
@@ -1129,7 +1134,7 @@
       parseBackup,
       reopenTask,
       serializeBackup,
-      updateTaskCompletionDate
+      updateTaskDates
     } from "./state.js";
 
     (() => {
@@ -1528,7 +1533,7 @@
               <header class="panel-head">
                 <div>
                   <h2>待办事项 · ${openTasks.length}</h2>
-                  <p class="panel-hint">勾选＝完成并记录日期 · 跟进＝保留并创建下一待办 · 结束＝未完成但终止</p>
+                  <p class="panel-hint">日期＝修改待办 DDL/完成日 · 勾选＝完成 · 跟进＝保留并创建下一待办 · 结束＝未完成但终止</p>
                 </div>
                 <button class="button small" id="addTaskButton">＋ 直接添加</button>
               </header>
@@ -1541,7 +1546,9 @@
                       <div>
                         <p class="task-title ${taskStatusClass(task)}">${escapeHtml(task.title)}</p>
                         ${task.status === "closed"
-                          ? `<span class="due-pill closed">未完成 · 已结束</span>`
+                          ? `
+                            <span class="due-pill closed">未完成 · 已结束</span>
+                            <span class="due-pill">DDL · ${formatDate(task.due, true)}</span>`
                           : task.status === "done"
                             ? `
                               <span class="due-pill">DDL · ${formatDate(task.due, true)}</span>
@@ -1554,7 +1561,7 @@
                         ${isTaskOpen(task) ? `<button class="icon-button followup-button" data-followup-task="${task.id}" title="任务未完成，记录 Comment 并添加下一待办">↻ 跟进</button>` : ""}
                         ${isTaskOpen(task) ? `<button class="icon-button close-task-button" data-close-task="${task.id}" title="任务未完成但结束，必须说明原因">结束</button>` : ""}
                         ${isTaskOpen(task) ? `<button class="icon-button ${project.nextStep === task.title ? "next-active" : ""}" data-set-next="${task.id}" title="设为 Next Step" aria-label="设为 Next Step">★</button>` : ""}
-                        ${task.status === "done" ? `<button class="icon-button" data-edit-completion-date="${task.id}" title="修改实际完成日期">日期</button>` : ""}
+                        <button class="icon-button date-button" data-edit-task-dates="${task.id}" title="${task.status === "done" ? "修改待办 DDL 和实际完成日期" : "修改待办 DDL"}">日期</button>
                         <button class="icon-button" data-delete-task="${task.id}" title="删除任务" aria-label="删除任务">×</button>
                       </div>
                     </div>
@@ -1674,8 +1681,8 @@
         qsa("[data-close-task]").forEach(button => button.addEventListener("click", () => {
           openCloseTaskModal(state.selectedProjectId, button.dataset.closeTask);
         }));
-        qsa("[data-edit-completion-date]").forEach(button => button.addEventListener("click", () => {
-          openCompletionDateModal(state.selectedProjectId, button.dataset.editCompletionDate);
+        qsa("[data-edit-task-dates]").forEach(button => button.addEventListener("click", () => {
+          openTaskDatesModal(state.selectedProjectId, button.dataset.editTaskDates);
         }));
         qsa("[data-set-next]").forEach(button => button.addEventListener("click", () => {
           const project = getProject(state.selectedProjectId);
@@ -1912,31 +1919,42 @@
         });
       }
 
-      function openCompletionDateModal(projectId, taskId) {
+      function openTaskDatesModal(projectId, taskId) {
         const project = getProject(projectId);
         const task = project?.tasks.find(item => item.id === taskId);
-        if (!project || task?.status !== "done") return;
+        if (!project || !task) return;
+        const isCompleted = task.status === "done";
         openModal({
-          title: "修改完成日期",
-          subtitle: `修改「${task.title}」的实际完成日期；DDL 不会改变。`,
+          title: "修改待办日期",
+          subtitle: isCompleted
+            ? `修改「${task.title}」的待办 DDL 和实际完成日期；项目 DDL 不会改变。`
+            : `修改「${task.title}」的待办 DDL；项目 DDL 不会改变。`,
           fields: [
             {
+              name: "due",
+              label: "待办 DDL",
+              type: "date",
+              required: true,
+              value: task.due || isoDate(new Date())
+            },
+            ...(isCompleted ? [{
               name: "completedDate",
               label: "实际完成日期",
               type: "date",
               required: true,
               value: task.completedDate || isoDate(new Date()),
               max: isoDate(new Date())
-            }
+            }] : [])
           ],
-          submitLabel: "保存完成日期",
+          submitLabel: "保存日期",
           onSubmit: values => {
             try {
-              const result = updateTaskCompletionDate(state, projectId, taskId, {
-                completedDate: values.completedDate
+              const result = updateTaskDates(state, projectId, taskId, {
+                due: values.due,
+                ...(isCompleted ? { completedDate: values.completedDate } : {})
               });
               renderAll();
-              toast(result.changed ? "完成日期已更新" : "完成日期没有变化");
+              toast(result.changed ? "待办日期已更新" : "待办日期没有变化");
             } catch (error) {
               toast(error.message);
               return false;
