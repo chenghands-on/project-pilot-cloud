@@ -141,7 +141,7 @@ Contributors should preserve [`public/state.js`](public/state.js) migration comp
 
 ## Task workflow
 
-- **Complete:** opens a confirmation dialog; a comment and next task are optional.
+- **Complete:** opens a confirmation dialog with an editable completion date; a comment and next task are optional. Completed tasks keep a separate actual-completion date that can be changed later without altering the DDL.
 - **Follow up without completing:** keeps the original task open and requires a comment, next task, and deadline.
 - **End without completing:** requires a reason, marks the task `closed`, removes it from open/overdue/next-step calculations, and preserves the reason in comments and the timeline.
 - Completed and closed tasks can be reopened.

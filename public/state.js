@@ -91,6 +91,9 @@ function normalizeTask(task) {
       ? task.comments.slice(0, LIMITS.comments).map(normalizeComment)
       : []
   };
+  const completedDate = date(task?.completedDate)
+    || timestamp(task?.completedAt).slice(0, 10);
+  if (normalized.status === "done" && completedDate) normalized.completedDate = completedDate;
   const closedAt = timestamp(task?.closedAt);
   if (normalized.status === "closed" && closedAt) normalized.closedAt = closedAt;
   return normalized;
@@ -239,8 +242,12 @@ export function completeTask(state, projectId, taskId, options = {}) {
   const now = options.now || new Date().toISOString();
   const comment = text(options.comment, 10_000).trim();
   const nextTitle = text(options.nextTitle, 2_000).trim();
+  const completedDate = date(options.completedDate)
+    || date(text(now, 40).slice(0, 10))
+    || new Date().toISOString().slice(0, 10);
 
   task.status = "done";
+  task.completedDate = completedDate;
   if (comment) task.comments.unshift({ id: createId("c"), text: comment, at: now, type: "completion" });
 
   let nextTask = null;
@@ -260,13 +267,46 @@ export function completeTask(state, projectId, taskId, options = {}) {
     project.nextStep = project.tasks.find(isTaskOpen)?.title || "";
   }
 
-  const updateParts = [`完成待办：${task.title}`];
+  const updateParts = [`完成待办：${task.title}（完成日期：${completedDate}）`];
   if (comment) updateParts.push(`Comment：${comment}`);
   if (nextTask) updateParts.push(`下一待办：${nextTask.title}（DDL：${nextTask.due || "未设置"}）`);
   project.updates.unshift({ id: createId("u"), text: updateParts.join("\n"), at: now });
   project.lastUpdated = now;
   project.progress = Math.min(100, (Number(project.progress) || 0) + 5);
   return { project, task, nextTask };
+}
+
+export function updateTaskCompletionDate(state, projectId, taskId, options = {}) {
+  const project = state.projects.find(item => item.id === projectId);
+  const task = project?.tasks.find(item => item.id === taskId);
+  if (!project || !task) {
+    throw new StateTransitionError("找不到指定待办。", "TASK_NOT_FOUND");
+  }
+  if (task.status !== "done") {
+    throw new StateTransitionError("只有已完成待办可以修改完成日期。", "TASK_NOT_COMPLETED");
+  }
+
+  const completedDate = date(options.completedDate);
+  if (!completedDate) {
+    throw new StateTransitionError("请选择有效的完成日期。", "COMPLETION_DATE_REQUIRED");
+  }
+  const previousDate = date(task.completedDate);
+  if (previousDate === completedDate) {
+    return { project, task, changed: false };
+  }
+
+  const now = options.now || new Date().toISOString();
+  task.completedDate = completedDate;
+  project.lastUpdated = now;
+  project.updates ||= [];
+  project.updates.unshift({
+    id: createId("u"),
+    text: previousDate
+      ? `待办完成日期修改：${task.title}（${previousDate} → ${completedDate}）`
+      : `补充待办完成日期：${task.title}（${completedDate}）`,
+    at: now
+  });
+  return { project, task, changed: true };
 }
 
 export function followUpTask(state, projectId, taskId, options = {}) {
@@ -337,6 +377,7 @@ export function reopenTask(state, projectId, taskId, now = new Date().toISOStrin
   const previousStatus = task.status;
   task.status = "todo";
   delete task.closedAt;
+  delete task.completedDate;
   project.lastUpdated = now;
   project.nextStep ||= task.title;
   if (previousStatus === "done") project.progress = Math.max(0, (project.progress || 0) - 5);

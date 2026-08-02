@@ -427,6 +427,7 @@
     .due-pill.overdue { color: #a3382e; background: #ffe5e1; }
     .due-pill.today { color: #44328c; background: var(--violet-soft); }
     .due-pill.closed { color: #665f55; background: #ece9e3; }
+    .due-pill.completed { color: #236e5d; background: #e0f4ec; }
 
     .project-grid {
       display: grid;
@@ -1127,7 +1128,8 @@
       normalizeState,
       parseBackup,
       reopenTask,
-      serializeBackup
+      serializeBackup,
+      updateTaskCompletionDate
     } from "./state.js";
 
     (() => {
@@ -1526,7 +1528,7 @@
               <header class="panel-head">
                 <div>
                   <h2>待办事项 · ${openTasks.length}</h2>
-                  <p class="panel-hint">勾选＝完成 · 跟进＝保留并创建下一待办 · 结束＝未完成但终止</p>
+                  <p class="panel-hint">勾选＝完成并记录日期 · 跟进＝保留并创建下一待办 · 结束＝未完成但终止</p>
                 </div>
                 <button class="button small" id="addTaskButton">＋ 直接添加</button>
               </header>
@@ -1540,7 +1542,11 @@
                         <p class="task-title ${taskStatusClass(task)}">${escapeHtml(task.title)}</p>
                         ${task.status === "closed"
                           ? `<span class="due-pill closed">未完成 · 已结束</span>`
-                          : `<span class="due-pill ${dueTask.className}">${dueTask.label}</span>`}
+                          : task.status === "done"
+                            ? `
+                              <span class="due-pill">DDL · ${formatDate(task.due, true)}</span>
+                              <span class="due-pill completed">${task.completedDate ? `完成 · ${formatDate(task.completedDate, true)}` : "完成日期未记录"}</span>`
+                            : `<span class="due-pill ${dueTask.className}">${dueTask.label}</span>`}
                         ${task.notes ? `<p class="task-note">${escapeHtml(task.notes)}</p>` : ""}
                         ${task.comments?.length ? `<p class="task-comment"><strong>${task.status === "closed" ? "结束原因" : "Comment"}</strong> · ${escapeHtml(task.comments[0].text)}</p>` : ""}
                       </div>
@@ -1548,6 +1554,7 @@
                         ${isTaskOpen(task) ? `<button class="icon-button followup-button" data-followup-task="${task.id}" title="任务未完成，记录 Comment 并添加下一待办">↻ 跟进</button>` : ""}
                         ${isTaskOpen(task) ? `<button class="icon-button close-task-button" data-close-task="${task.id}" title="任务未完成但结束，必须说明原因">结束</button>` : ""}
                         ${isTaskOpen(task) ? `<button class="icon-button ${project.nextStep === task.title ? "next-active" : ""}" data-set-next="${task.id}" title="设为 Next Step" aria-label="设为 Next Step">★</button>` : ""}
+                        ${task.status === "done" ? `<button class="icon-button" data-edit-completion-date="${task.id}" title="修改实际完成日期">日期</button>` : ""}
                         <button class="icon-button" data-delete-task="${task.id}" title="删除任务" aria-label="删除任务">×</button>
                       </div>
                     </div>
@@ -1667,6 +1674,9 @@
         qsa("[data-close-task]").forEach(button => button.addEventListener("click", () => {
           openCloseTaskModal(state.selectedProjectId, button.dataset.closeTask);
         }));
+        qsa("[data-edit-completion-date]").forEach(button => button.addEventListener("click", () => {
+          openCompletionDateModal(state.selectedProjectId, button.dataset.editCompletionDate);
+        }));
         qsa("[data-set-next]").forEach(button => button.addEventListener("click", () => {
           const project = getProject(state.selectedProjectId);
           const task = project.tasks.find(item => item.id === button.dataset.setNext);
@@ -1749,7 +1759,13 @@
         form.innerHTML = `
           <div class="form-grid">
             ${fields.map(field => {
-              const common = `name="${field.name}" id="field-${field.name}" ${field.required ? "required" : ""}`;
+              const common = [
+                `name="${field.name}"`,
+                `id="field-${field.name}"`,
+                field.required ? "required" : "",
+                field.min ? `min="${escapeHtml(field.min)}"` : "",
+                field.max ? `max="${escapeHtml(field.max)}"` : ""
+              ].filter(Boolean).join(" ");
               const value = escapeHtml(field.value || "");
               let control;
               if (field.type === "textarea") {
@@ -1847,6 +1863,14 @@
           subtitle: `完成「${task.title}」。Comment 和下一条待办都可以留空。`,
           fields: [
             {
+              name: "completedDate",
+              label: "实际完成日期",
+              type: "date",
+              required: true,
+              value: isoDate(new Date()),
+              max: isoDate(new Date())
+            },
+            {
               name: "comment",
               label: "Comment（可选）",
               type: "textarea",
@@ -1876,6 +1900,7 @@
           submitLabel: "确认完成",
           onSubmit: values => {
             const { nextTask } = completeTask(state, projectId, taskId, {
+              completedDate: values.completedDate,
               comment: values.comment,
               nextTitle: values.nextTitle,
               nextDue: values.nextDue || isoDate(addDays(new Date(), 1)),
@@ -1883,6 +1908,39 @@
             });
             renderAll();
             toast(nextTask ? "已完成，并创建下一待办" : "已完成待办");
+          }
+        });
+      }
+
+      function openCompletionDateModal(projectId, taskId) {
+        const project = getProject(projectId);
+        const task = project?.tasks.find(item => item.id === taskId);
+        if (!project || task?.status !== "done") return;
+        openModal({
+          title: "修改完成日期",
+          subtitle: `修改「${task.title}」的实际完成日期；DDL 不会改变。`,
+          fields: [
+            {
+              name: "completedDate",
+              label: "实际完成日期",
+              type: "date",
+              required: true,
+              value: task.completedDate || isoDate(new Date()),
+              max: isoDate(new Date())
+            }
+          ],
+          submitLabel: "保存完成日期",
+          onSubmit: values => {
+            try {
+              const result = updateTaskCompletionDate(state, projectId, taskId, {
+                completedDate: values.completedDate
+              });
+              renderAll();
+              toast(result.changed ? "完成日期已更新" : "完成日期没有变化");
+            } catch (error) {
+              toast(error.message);
+              return false;
+            }
           }
         });
       }
