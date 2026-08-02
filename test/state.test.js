@@ -13,7 +13,8 @@ import {
   normalizeState,
   parseBackup,
   reopenTask,
-  serializeBackup
+  serializeBackup,
+  updateTaskCompletionDate
 } from "../public/state.js";
 
 const NOW = "2026-08-01T12:00:00.000Z";
@@ -62,7 +63,10 @@ test("normalizeState keeps supported data and strips unsafe IDs and unknown fiel
       name: "Project",
       color: "javascript:alert(1)",
       secretExtra: "not part of the state schema",
-      tasks: [{ id: "task id", title: "Do work", status: "unexpected" }]
+      tasks: [
+        { id: "task id", title: "Do work", status: "unexpected", completedDate: "2026-07-31" },
+        { id: "done-task", title: "Finished work", status: "done", completedAt: "2026-07-30T20:00:00.000Z" }
+      ]
     }]
   });
 
@@ -71,6 +75,8 @@ test("normalizeState keeps supported data and strips unsafe IDs and unknown fiel
   assert.equal(normalized.projects[0].id, "badid");
   assert.equal(normalized.projects[0].color, "#7658d7");
   assert.equal(normalized.projects[0].tasks[0].status, "todo");
+  assert.equal("completedDate" in normalized.projects[0].tasks[0], false);
+  assert.equal(normalized.projects[0].tasks[1].completedDate, "2026-07-30");
   assert.equal("secretExtra" in normalized.projects[0], false);
 });
 
@@ -99,15 +105,25 @@ test("backup round-trip preserves every user-owned workspace collection", () => 
       priority: "high",
       deadline: "2026-09-01",
       nextStep: "Verify restore",
-      tasks: [{
-        id: "t1",
-        title: "Verify restore",
-        due: "2026-08-02",
-        status: "closed",
-        priority: "medium",
-        closedAt: NOW,
-        comments: [{ id: "c1", text: "No longer needed", at: NOW, type: "closure" }]
-      }],
+      tasks: [
+        {
+          id: "t1",
+          title: "Verify restore",
+          due: "2026-08-02",
+          status: "closed",
+          priority: "medium",
+          closedAt: NOW,
+          comments: [{ id: "c1", text: "No longer needed", at: NOW, type: "closure" }]
+        },
+        {
+          id: "t2",
+          title: "Ship result",
+          due: "2026-07-31",
+          status: "done",
+          priority: "high",
+          completedDate: "2026-07-30"
+        }
+      ],
       updates: [{ id: "u1", text: "Recorded timeline entry", at: NOW }]
     }],
     inbox: [{ id: "i1", text: "Unsorted thought", at: NOW }],
@@ -118,6 +134,7 @@ test("backup round-trip preserves every user-owned workspace collection", () => 
   });
 
   assert.deepEqual(parseBackup(serializeBackup(original, NOW)), original);
+  assert.equal(original.projects[0].tasks[1].completedDate, "2026-07-30");
 });
 
 test("backup parser rejects malformed, oversized, and unsupported backups", () => {
@@ -153,15 +170,18 @@ test("completing a task preserves an optional comment and creates an optional ne
     nextTitle: "Write report",
     nextDue: "2026-08-05",
     nextPriority: "low",
+    completedDate: "2026-07-31",
     now: NOW
   });
 
   assert.equal(result.task.status, "done");
+  assert.equal(result.task.completedDate, "2026-07-31");
   assert.equal(result.task.comments[0].text, "Result recorded");
   assert.equal(result.nextTask.title, "Write report");
   assert.equal(result.project.nextStep, "Write report");
   assert.equal(result.project.progress, 25);
   assert.match(result.project.updates[0].text, /完成待办/);
+  assert.match(result.project.updates[0].text, /完成日期：2026-07-31/);
 });
 
 test("completing without a next task selects another open task", () => {
@@ -169,7 +189,36 @@ test("completing without a next task selects another open task", () => {
   completeTask(state, "p1", "t1", { now: NOW });
 
   assert.equal(state.projects[0].nextStep, "Second task");
-  assert.equal(state.projects[0].tasks.find(task => task.id === "t1").status, "done");
+  const completed = state.projects[0].tasks.find(task => task.id === "t1");
+  assert.equal(completed.status, "done");
+  assert.equal(completed.completedDate, "2026-08-01");
+});
+
+test("completion dates can be added or edited only for completed tasks", () => {
+  const state = stateWithTasks();
+  completeTask(state, "p1", "t1", { completedDate: "2026-07-30", now: NOW });
+
+  const changed = updateTaskCompletionDate(state, "p1", "t1", {
+    completedDate: "2026-07-31",
+    now: "2026-08-02T12:00:00.000Z"
+  });
+  assert.equal(changed.changed, true);
+  assert.equal(changed.task.completedDate, "2026-07-31");
+  assert.match(changed.project.updates[0].text, /2026-07-30 → 2026-07-31/);
+
+  const unchanged = updateTaskCompletionDate(state, "p1", "t1", {
+    completedDate: "2026-07-31"
+  });
+  assert.equal(unchanged.changed, false);
+
+  assert.throws(
+    () => updateTaskCompletionDate(state, "p1", "t1", { completedDate: "" }),
+    error => error instanceof StateTransitionError && error.code === "COMPLETION_DATE_REQUIRED"
+  );
+  assert.throws(
+    () => updateTaskCompletionDate(state, "p1", "t2", { completedDate: "2026-07-31" }),
+    error => error instanceof StateTransitionError && error.code === "TASK_NOT_COMPLETED"
+  );
 });
 
 test("following up keeps the original open and requires comment, next task, and deadline", () => {
@@ -210,7 +259,9 @@ test("done and closed tasks can be reopened", () => {
   const completed = stateWithTasks();
   completeTask(completed, "p1", "t1", { now: NOW });
   reopenTask(completed, "p1", "t1", "2026-08-02T12:00:00.000Z");
-  assert.equal(completed.projects[0].tasks.find(task => task.id === "t1").status, "todo");
+  const reopenedCompleted = completed.projects[0].tasks.find(task => task.id === "t1");
+  assert.equal(reopenedCompleted.status, "todo");
+  assert.equal("completedDate" in reopenedCompleted, false);
   assert.equal(completed.projects[0].progress, 20);
 
   const closed = stateWithTasks();

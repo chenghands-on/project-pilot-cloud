@@ -34,6 +34,10 @@ test("public page is empty-by-default, local-only, and AI opt-in", async () => {
   assert.match(html, /if \(!saveState\(\)\)/);
   assert.match(html, /window\.confirm/);
   assert.match(html, /project-pilot-backup-\$\{isoDate\(now\)\}-\$\{time\}\.json/);
+  assert.match(html, /name: "completedDate"/);
+  assert.match(html, /data-edit-completion-date/);
+  assert.match(html, /updateTaskCompletionDate/);
+  assert.match(html, /完成日期未记录/);
 });
 
 test("browser module embedded in index.html is syntactically valid", async () => {
