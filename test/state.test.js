@@ -14,7 +14,8 @@ import {
   parseBackup,
   reopenTask,
   serializeBackup,
-  updateTaskCompletionDate
+  updateTaskCompletionDate,
+  updateTaskDates
 } from "../public/state.js";
 
 const NOW = "2026-08-01T12:00:00.000Z";
@@ -219,6 +220,61 @@ test("completion dates can be added or edited only for completed tasks", () => {
     () => updateTaskCompletionDate(state, "p1", "t2", { completedDate: "2026-07-31" }),
     error => error instanceof StateTransitionError && error.code === "TASK_NOT_COMPLETED"
   );
+});
+
+test("task deadlines can be edited in every status without changing the project deadline", () => {
+  const state = stateWithTasks();
+  const project = state.projects[0];
+  project.deadline = "2026-09-01";
+
+  const openResult = updateTaskDates(state, "p1", "t1", {
+    due: "2026-08-10",
+    now: "2026-08-02T12:00:00.000Z"
+  });
+  assert.equal(openResult.changed, true);
+  assert.deepEqual(openResult.changedFields, ["due"]);
+  assert.equal(openResult.task.due, "2026-08-10");
+  assert.equal(project.deadline, "2026-09-01");
+  assert.match(project.updates[0].text, /DDL：2026-08-02 → 2026-08-10/);
+
+  completeTask(state, "p1", "t1", { completedDate: "2026-08-01", now: NOW });
+  const updateCount = project.updates.length;
+  const doneResult = updateTaskDates(state, "p1", "t1", {
+    due: "2026-08-12",
+    completedDate: "2026-07-31",
+    now: "2026-08-03T12:00:00.000Z"
+  });
+  assert.deepEqual(doneResult.changedFields, ["due", "completedDate"]);
+  assert.equal(doneResult.task.due, "2026-08-12");
+  assert.equal(doneResult.task.completedDate, "2026-07-31");
+  assert.equal(project.updates.length, updateCount + 1);
+  assert.match(project.updates[0].text, /DDL：2026-08-10 → 2026-08-12/);
+  assert.match(project.updates[0].text, /完成日期：2026-08-01 → 2026-07-31/);
+
+  closeTask(state, "p1", "t2", { reason: "No longer needed", now: NOW });
+  const closedResult = updateTaskDates(state, "p1", "t2", { due: "2026-08-15" });
+  assert.equal(closedResult.changed, true);
+  assert.equal(closedResult.task.due, "2026-08-15");
+
+  const unchanged = updateTaskDates(state, "p1", "t2", { due: "2026-08-15" });
+  assert.equal(unchanged.changed, false);
+  assert.deepEqual(unchanged.changedFields, []);
+});
+
+test("task date edits validate deadlines and completion status before mutating state", () => {
+  const state = stateWithTasks();
+  assert.throws(
+    () => updateTaskDates(state, "p1", "t1", { due: "" }),
+    error => error instanceof StateTransitionError && error.code === "TASK_DUE_DATE_REQUIRED"
+  );
+  assert.throws(
+    () => updateTaskDates(state, "p1", "t1", {
+      due: "2026-08-10",
+      completedDate: "2026-08-01"
+    }),
+    error => error instanceof StateTransitionError && error.code === "TASK_NOT_COMPLETED"
+  );
+  assert.equal(state.projects[0].tasks[0].due, "2026-08-02");
 });
 
 test("following up keeps the original open and requires comment, next task, and deadline", () => {

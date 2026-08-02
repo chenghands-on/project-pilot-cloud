@@ -35,8 +35,10 @@ test("public page is empty-by-default, local-only, and AI opt-in", async () => {
   assert.match(html, /window\.confirm/);
   assert.match(html, /project-pilot-backup-\$\{isoDate\(now\)\}-\$\{time\}\.json/);
   assert.match(html, /name: "completedDate"/);
-  assert.match(html, /data-edit-completion-date/);
-  assert.match(html, /updateTaskCompletionDate/);
+  assert.match(html, /data-edit-task-dates/);
+  assert.match(html, /updateTaskDates/);
+  assert.match(html, /name: "due"/);
+  assert.match(html, /项目 DDL 不会改变/);
   assert.match(html, /完成日期未记录/);
 });
 

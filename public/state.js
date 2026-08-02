@@ -276,37 +276,60 @@ export function completeTask(state, projectId, taskId, options = {}) {
   return { project, task, nextTask };
 }
 
-export function updateTaskCompletionDate(state, projectId, taskId, options = {}) {
+export function updateTaskDates(state, projectId, taskId, options = {}) {
   const project = state.projects.find(item => item.id === projectId);
   const task = project?.tasks.find(item => item.id === taskId);
   if (!project || !task) {
     throw new StateTransitionError("找不到指定待办。", "TASK_NOT_FOUND");
   }
-  if (task.status !== "done") {
+
+  const hasDue = Object.prototype.hasOwnProperty.call(options, "due");
+  const hasCompletedDate = Object.prototype.hasOwnProperty.call(options, "completedDate");
+  const nextDue = hasDue ? date(options.due) : date(task.due);
+  const nextCompletedDate = hasCompletedDate ? date(options.completedDate) : date(task.completedDate);
+  if (hasDue && !nextDue) {
+    throw new StateTransitionError("请选择有效的待办 DDL。", "TASK_DUE_DATE_REQUIRED");
+  }
+  if (hasCompletedDate && task.status !== "done") {
     throw new StateTransitionError("只有已完成待办可以修改完成日期。", "TASK_NOT_COMPLETED");
   }
-
-  const completedDate = date(options.completedDate);
-  if (!completedDate) {
+  if (hasCompletedDate && !nextCompletedDate) {
     throw new StateTransitionError("请选择有效的完成日期。", "COMPLETION_DATE_REQUIRED");
   }
+
+  const previousDue = date(task.due);
   const previousDate = date(task.completedDate);
-  if (previousDate === completedDate) {
-    return { project, task, changed: false };
+  const dueChanged = hasDue && previousDue !== nextDue;
+  const completedDateChanged = hasCompletedDate && previousDate !== nextCompletedDate;
+  const changedFields = [
+    ...(dueChanged ? ["due"] : []),
+    ...(completedDateChanged ? ["completedDate"] : [])
+  ];
+  if (!changedFields.length) {
+    return { project, task, changed: false, changedFields };
   }
 
   const now = options.now || new Date().toISOString();
-  task.completedDate = completedDate;
+  if (dueChanged) task.due = nextDue;
+  if (completedDateChanged) task.completedDate = nextCompletedDate;
   project.lastUpdated = now;
   project.updates ||= [];
+  const changes = [];
+  if (dueChanged) changes.push(`DDL：${previousDue || "未设置"} → ${nextDue}`);
+  if (completedDateChanged) changes.push(`完成日期：${previousDate || "未记录"} → ${nextCompletedDate}`);
   project.updates.unshift({
     id: createId("u"),
-    text: previousDate
-      ? `待办完成日期修改：${task.title}（${previousDate} → ${completedDate}）`
-      : `补充待办完成日期：${task.title}（${completedDate}）`,
+    text: `待办日期修改：${task.title}\n${changes.join("\n")}`,
     at: now
   });
-  return { project, task, changed: true };
+  return { project, task, changed: true, changedFields };
+}
+
+export function updateTaskCompletionDate(state, projectId, taskId, options = {}) {
+  return updateTaskDates(state, projectId, taskId, {
+    completedDate: options.completedDate,
+    ...(options.now ? { now: options.now } : {})
+  });
 }
 
 export function followUpTask(state, projectId, taskId, options = {}) {
