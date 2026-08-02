@@ -71,6 +71,27 @@ export function loadBackupDirectoryHandle(indexedDBApi = globalThis.indexedDB) {
   return useHandleStore("readonly", store => store.get(DIRECTORY_HANDLE_KEY), indexedDBApi);
 }
 
+export async function resolveBackupDirectoryHandle({
+  currentHandle = null,
+  loadHandle = () => loadBackupDirectoryHandle()
+} = {}) {
+  let storedHandle = null;
+  let loadError = null;
+  try {
+    storedHandle = await loadHandle();
+  } catch (error) {
+    loadError = error;
+  }
+
+  if (storedHandle?.kind === "directory") {
+    return { handle: storedHandle, source: "stored", loadError };
+  }
+  if (currentHandle?.kind === "directory") {
+    return { handle: currentHandle, source: "session", loadError };
+  }
+  return { handle: null, source: "none", loadError };
+}
+
 export async function saveBackupDirectoryHandle(handle, indexedDBApi = globalThis.indexedDB) {
   if (!handle || handle.kind !== "directory") {
     throw new BackupStoreError("选择的备份位置不是文件夹。", "INVALID_HANDLE");

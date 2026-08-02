@@ -8,6 +8,7 @@ import {
   ensureDirectoryPermission,
   loadBackupDirectoryHandle,
   readBackupFromDirectory,
+  resolveBackupDirectoryHandle,
   saveBackupDirectoryHandle,
   supportsDirectoryBackups,
   writeBackupToDirectory
@@ -128,6 +129,48 @@ test("the selected directory handle survives an IndexedDB round-trip", async () 
   assert.equal(await loadBackupDirectoryHandle(indexedDBApi), directory);
   await clearBackupDirectoryHandle(indexedDBApi);
   assert.equal(await loadBackupDirectoryHandle(indexedDBApi), undefined);
+});
+
+test("one-click resolution reloads the stored handle before using the session copy", async () => {
+  const session = writableDirectory().handle;
+  const stored = writableDirectory().handle;
+  stored.name = "Stored backups";
+  let loads = 0;
+  const resolved = await resolveBackupDirectoryHandle({
+    currentHandle: session,
+    loadHandle: async () => {
+      loads += 1;
+      return stored;
+    }
+  });
+
+  assert.equal(loads, 1);
+  assert.equal(resolved.handle, stored);
+  assert.equal(resolved.source, "stored");
+  assert.equal(resolved.loadError, null);
+});
+
+test("one-click resolution keeps a valid session handle when IndexedDB is unavailable", async () => {
+  const session = writableDirectory().handle;
+  const failure = new Error("IndexedDB unavailable");
+  const resolved = await resolveBackupDirectoryHandle({
+    currentHandle: session,
+    loadHandle: async () => { throw failure; }
+  });
+
+  assert.equal(resolved.handle, session);
+  assert.equal(resolved.source, "session");
+  assert.equal(resolved.loadError, failure);
+});
+
+test("one-click resolution reports an unbound origin without inventing a handle", async () => {
+  const resolved = await resolveBackupDirectoryHandle({
+    loadHandle: async () => undefined
+  });
+
+  assert.equal(resolved.handle, null);
+  assert.equal(resolved.source, "none");
+  assert.equal(resolved.loadError, null);
 });
 
 test("one-click backup overwrites the fixed JSON file and can read it back", async () => {

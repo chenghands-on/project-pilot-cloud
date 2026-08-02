@@ -19,9 +19,13 @@ test("public page is empty-by-default, local-only, and AI opt-in", async () => {
   assert.match(html, /id="exportBackupButton"/);
   assert.match(html, /id="restoreBackupButton"/);
   assert.match(html, /id="quickBackupButton"/);
+  assert.match(html, /id="backupBindingStatus"/);
   assert.match(html, /id="changeDirectoryButton"/);
   assert.match(html, /id="forgetDirectoryButton"/);
   assert.match(html, /chooseBackupDirectory\(\)/);
+  assert.match(html, /resolveBackupDirectoryHandle/);
+  assert.match(html, /未绑定 · 此网址需单独设置/);
+  assert.match(html, /备份失败 · 打开设置查看/);
   assert.match(html, /clearBackupDirectoryHandle\(\)/);
   assert.match(html, /writeBackupToDirectory/);
   assert.match(html, /readBackupFromDirectory/);

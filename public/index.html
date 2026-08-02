@@ -166,8 +166,20 @@
     }
 
     .mini-project:hover { background: rgba(255, 255, 255, 0.055); color: white; }
+    .mini-project:disabled { cursor: wait; opacity: .72; }
     .project-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 99px; }
     .mini-project-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .backup-button-copy { min-width: 0; display: grid; gap: 1px; }
+    .backup-binding-status {
+      overflow: hidden;
+      color: #7f8c86;
+      font-size: 9px;
+      line-height: 1.3;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .mini-project[data-backup-state="bound"] .backup-binding-status { color: var(--mint); }
+    .mini-project[data-backup-state="error"] .backup-binding-status { color: #ffb09f; }
 
     .sidebar-footer {
       margin-top: auto;
@@ -1012,11 +1024,14 @@
       </div>
 
       <div class="sidebar-footer">
-        <button class="mini-project" id="quickBackupButton" style="margin-bottom:5px">
+        <button class="mini-project" id="quickBackupButton" type="button" data-backup-state="checking" style="margin-bottom:5px">
           <span class="nav-icon" style="width:25px;height:25px">备</span>
-          <span class="mini-project-name">一键备份</span>
+          <span class="backup-button-copy">
+            <span class="mini-project-name">一键备份</span>
+            <small class="backup-binding-status" id="backupBindingStatus">检查备份位置…</small>
+          </span>
         </button>
-        <button class="mini-project" id="dataButton" style="margin-bottom:9px">
+        <button class="mini-project" id="dataButton" type="button" style="margin-bottom:9px">
           <span class="nav-icon" style="width:25px;height:25px">存</span>
           <span class="mini-project-name">备份设置与恢复</span>
         </button>
@@ -1096,8 +1111,8 @@
       BACKUP_FILE_NAME,
       clearBackupDirectoryHandle,
       chooseBackupDirectory,
-      loadBackupDirectoryHandle,
       readBackupFromDirectory,
+      resolveBackupDirectoryHandle,
       supportsDirectoryBackups,
       writeBackupToDirectory
     } from "./backup-store.js";
@@ -1150,6 +1165,47 @@
       let backupDirectoryHandle = null;
       let backupDirectoryError = "";
       const directoryBackupSupported = supportsDirectoryBackups(window);
+
+      function setBackupBindingStatus(stateName, directoryName = "") {
+        const button = qs("#quickBackupButton");
+        const status = qs("#backupBindingStatus");
+        if (!button || !status) return;
+        const labels = {
+          checking: "检查备份位置…",
+          unbound: "未绑定 · 此网址需单独设置",
+          unsupported: "当前浏览器仅支持下载",
+          writing: "正在更新固定 JSON…",
+          error: "备份失败 · 打开设置查看",
+          bound: directoryName ? `已绑定：${directoryName}` : "已绑定"
+        };
+        button.dataset.backupState = stateName;
+        status.textContent = labels[stateName] || labels.unbound;
+        button.title = status.textContent;
+      }
+
+      async function refreshBackupDirectoryHandle() {
+        if (!directoryBackupSupported) {
+          backupDirectoryHandle = null;
+          setBackupBindingStatus("unsupported");
+          return null;
+        }
+        const resolved = await resolveBackupDirectoryHandle({
+          currentHandle: backupDirectoryHandle
+        });
+        backupDirectoryHandle = resolved.handle;
+        if (backupDirectoryHandle) {
+          setBackupBindingStatus("bound", backupDirectoryHandle.name);
+        } else if (resolved.loadError) {
+          backupDirectoryError = describeBackupError(
+            resolved.loadError,
+            "无法读取已保存的备份位置"
+          );
+          setBackupBindingStatus("error");
+        } else {
+          setBackupBindingStatus("unbound");
+        }
+        return backupDirectoryHandle;
+      }
 
       function setStorageStatus(message) {
         const element = qs("#storageStatus");
@@ -2070,7 +2126,7 @@
               </section>`;
         const form = openModalShell(
           "本地 JSON 备份",
-          "备份只写入你选择的电脑文件夹，不会进入 Git 仓库或云端。"
+          "备份只写入你选择的电脑文件夹；每个网址和浏览器 profile 需要分别授权一次。"
         );
         form.innerHTML = `
           <div class="backup-options">
@@ -2159,6 +2215,7 @@
           const handle = await chooseBackupDirectory();
           backupDirectoryHandle = handle;
           backupDirectoryError = "";
+          setBackupBindingStatus("bound", handle.name);
           markBackupSetupDismissed();
 
           try {
@@ -2201,6 +2258,7 @@
           await clearBackupDirectoryHandle();
           backupDirectoryHandle = null;
           backupDirectoryError = "";
+          setBackupBindingStatus("unbound");
           try {
             localStorage.removeItem(BACKUP_SETUP_DISMISSED_KEY);
           } catch {
@@ -2225,28 +2283,37 @@
 
       async function backupToBoundDirectory({ closeAfter = false } = {}) {
         if (!directoryBackupSupported) {
+          setBackupBindingStatus("unsupported");
           downloadBackup();
           return false;
         }
-        if (!backupDirectoryHandle) {
+        const handle = await refreshBackupDirectoryHandle();
+        if (!handle) {
+          toast("此网址尚未绑定备份文件夹，请先完成一次设置");
           openDataModal();
           return false;
         }
+        const button = qs("#quickBackupButton");
+        button.disabled = true;
+        setBackupBindingStatus("writing", handle.name);
         try {
           const now = new Date();
           await writeBackupToDirectory(
-            backupDirectoryHandle,
+            handle,
             serializeBackup(state, now.toISOString())
           );
           backupDirectoryError = "";
+          setBackupBindingStatus("bound", handle.name);
           if (closeAfter) closeModal();
-          toast(`已更新 ${backupDirectoryHandle.name}/${BACKUP_FILE_NAME}`);
+          toast(`已更新 ${handle.name}/${BACKUP_FILE_NAME}`);
           return true;
         } catch (error) {
           backupDirectoryError = describeBackupError(error, "一键备份失败，请重新选择备份文件夹");
+          setBackupBindingStatus("error");
           toast(backupDirectoryError);
-          openDataModal();
           return false;
+        } finally {
+          button.disabled = false;
         }
       }
 
@@ -2581,7 +2648,10 @@
       qsa(".nav-button").forEach(button => button.addEventListener("click", () => switchView(button.dataset.view)));
       qs("#newProjectButton").addEventListener("click", () => openProjectModal());
       qs("#quickBackupButton").addEventListener("click", () => backupToBoundDirectory());
-      qs("#dataButton").addEventListener("click", openDataModal);
+      qs("#dataButton").addEventListener("click", async () => {
+        await refreshBackupDirectoryHandle();
+        openDataModal();
+      });
       qs("#modalClose").addEventListener("click", closeModal);
       qs("#modalBackdrop").addEventListener("click", event => {
         if (event.target === qs("#modalBackdrop")) closeModal();
@@ -2642,11 +2712,7 @@
       async function initialize() {
         renderAll();
         if (directoryBackupSupported) {
-          try {
-            backupDirectoryHandle = await loadBackupDirectoryHandle();
-          } catch (error) {
-            console.warn("Unable to load the saved backup directory", error);
-          }
+          await refreshBackupDirectoryHandle();
           let setupDismissed = false;
           try {
             setupDismissed = localStorage.getItem(BACKUP_SETUP_DISMISSED_KEY) === "true";
@@ -2656,6 +2722,8 @@
           if (!backupDirectoryHandle && !setupDismissed) {
             setTimeout(openBackupSetupModal, 250);
           }
+        } else {
+          setBackupBindingStatus("unsupported");
         }
         await checkAssistantHealth();
       }

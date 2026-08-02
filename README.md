@@ -47,6 +47,8 @@ All edits are automatically saved in the current browser. For a durable copy out
 
 Directory handles are remembered in IndexedDB. If all browser site data is cleared, the external JSON file remains on disk: reopen Project Pilot, select the same directory, and confirm restore. Safari and Firefox retain the portable download/upload flow because persistent directory selection is not consistently available there.
 
+The one-click button shows whether the current site is bound to a directory and reloads the saved handle before every write. Directory authorization is scoped to the exact browser profile and origin, so the local URL and GitHub Pages must each be bound once. A successful one-click backup updates the fixed file without opening settings; permission and write failures remain visible in backup settings.
+
 Backups are versioned, validated, limited to 10 MB, and include projects, tasks, comments, timeline entries, inbox items, and chat history. Legacy raw-state JSON exports remain importable.
 
 ## Local AI version
